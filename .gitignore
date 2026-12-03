@@ -1,4 +1,30 @@
 # Private planning docs (design specs and implementation plans). Local only, never commit.
 docs/superpowers/
 
+# Generated pipeline data
+static/data/
+
+node_modules
+
+# Output
+.output
+.vercel
+.netlify
+.wrangler
+.cloudflare
+/.svelte-kit
+/build
+
+# OS
 .DS_Store
+Thumbs.db
+
+# Env
+.env
+.env.*
+!.env.example
+!.env.test
+
+# Vite
+vite.config.js.timestamp-*
+vite.config.ts.timestamp-*
