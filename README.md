@@ -10,7 +10,7 @@ You choose the last game day you have watched. Content is shown only until the f
 
 ## Development
 
-Requires Node 24 or newer.
+Requires Node 24 (see `.nvmrc`).
 
 ```
 npm install

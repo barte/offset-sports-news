@@ -28,6 +28,9 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 - Explicit return types on exported functions.
 - Format with Prettier and lint with ESLint (with the SvelteKit defaults).
 - Naming: `camelCase` for functions and variables, `PascalCase` for types and Svelte components, `kebab-case` for file names other than components.
+- Kit config lives in `vite.config.ts`; there is no `svelte.config.js`.
+- There is no `$lib` alias; use relative imports.
+- Node 25 is unsupported (Vitest's engine range), so use the version in `.nvmrc`.
 - UI text is in English only. Don't add an i18n layer.
 - Represent time as UTC ISO-8601 strings or `Date` objects in UTC. Convert to the user's local time zone only when displaying.
 
