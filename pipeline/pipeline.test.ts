@@ -1,0 +1,201 @@
+import { describe, expect, it } from 'vitest';
+import { addDays, type GameDate } from '../src/lib/core/game-date';
+import type { Article, NewsIndex, ScheduleFile } from '../src/lib/news/types';
+import { runPipeline, type PipelineDeps } from './pipeline';
+
+const LONG = 'Lorem ipsum dolor sit amet. '.repeat(15);
+
+function rss(title: string): string {
+	return `<?xml version="1.0"?><rss version="2.0" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>
+<title>${title}</title><link>https://www.dailyfaceoff.com/a/1</link><guid>g-1</guid>
+<pubDate>Wed, 02 Dec 2026 15:00:00 GMT</pubDate><category>NHL</category>
+<description>short</description><content:encoded><![CDATA[<p>${LONG}</p>]]></content:encoded></item></channel></rss>`;
+}
+const ONE_ITEM_RSS = rss('Original title');
+const SAME_ITEM_EDITED_RSS = rss('Edited title');
+
+const PREV_SCHEDULE_JSON = '{"previous":"schedule"}';
+const PREV_ARTICLE: Article = {
+	id: 'prev-1',
+	sourceId: 'dailyfaceoff',
+	title: 'Previous title',
+	link: 'https://www.dailyfaceoff.com/a/prev',
+	summary: 's',
+	contentHtml: null,
+	published: '2026-12-02T15:00:00.000Z',
+	updated: null,
+	firstSeen: '2026-12-02T16:00:00.000Z'
+};
+
+type Mode = true | 'one-week-fails' | 'six-days' | 'bad-json' | 'empty';
+
+interface Opts {
+	feeds: Record<string, string | Error>;
+	scheduleOk: Mode;
+	previousSchedule?: string;
+	previousFiles?: Record<string, string>;
+}
+
+function weekJson(start: string, days: number): string {
+	const gameWeek = [];
+	for (let i = 0; i < days; i++) {
+		const date = addDays(start as GameDate, i);
+		gameWeek.push({
+			date,
+			games: i % 2 === 0 ? [{ startTimeUTC: `${date}T23:00:00Z` }] : []
+		});
+	}
+	return JSON.stringify({ gameWeek });
+}
+
+function fakeDeps(opts: Opts): PipelineDeps & { logged: string[] } {
+	const logged: string[] = [];
+	const previous: Record<string, string> = { ...opts.previousFiles };
+	if (opts.previousSchedule) previous['nhl/schedule.json'] = opts.previousSchedule;
+	return {
+		logged,
+		now: () => new Date('2026-12-03T10:00:00Z'),
+		log: (m) => void logged.push(m),
+		readPrevious: (path) => Promise.resolve(previous[path] ?? null),
+		fetchText: (url) => {
+			if (url.startsWith('https://api-web.nhle.com/v1/schedule/')) {
+				const start = url.split('/').pop()!;
+				const mode = opts.scheduleOk;
+				if (mode === 'one-week-fails' && start === '2026-11-10')
+					return Promise.reject(new Error('boom'));
+				if (mode === 'bad-json' && start === '2026-11-10') return Promise.resolve('not json');
+				if (mode === 'empty' && start === '2026-11-10') return Promise.resolve('{"gameWeek":[]}');
+				if (mode === 'six-days' && start === '2026-11-10')
+					return Promise.resolve(weekJson(start, 6));
+				return Promise.resolve(weekJson(start, 7));
+			}
+			for (const [id, value] of Object.entries(opts.feeds)) {
+				if (url.includes(id)) {
+					return value instanceof Error ? Promise.reject(value) : Promise.resolve(value);
+				}
+			}
+			return Promise.reject(new Error('no feed'));
+		}
+	};
+}
+
+describe('runPipeline', () => {
+	it('writes schedule, index and day files from feeds and schedule', async () => {
+		const out = await runPipeline(
+			fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true })
+		);
+		expect([...out.files.keys()].sort()).toEqual([
+			'nhl/news/2026-12-03.json',
+			'nhl/news/index.json',
+			'nhl/schedule.json'
+		]);
+		expect((JSON.parse(out.files.get('nhl/schedule.json')!) as ScheduleFile).coverage).toEqual({
+			from: '2026-11-03',
+			to: '2026-12-10'
+		});
+		const index = JSON.parse(out.files.get('nhl/news/index.json')!) as NewsIndex;
+		expect(index.days).toEqual(['2026-12-03']);
+		expect(index.generatedAt).toBe('2026-12-03T10:00:00.000Z');
+	});
+
+	it('continues when one feed fails and logs it', async () => {
+		const deps = fakeDeps({
+			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: new Error('boom') },
+			scheduleOk: true
+		});
+		const out = await runPipeline(deps);
+		expect(out.files.has('nhl/news/2026-12-03.json')).toBe(true);
+		expect(deps.logged.some((m) => m.includes('yahoo'))).toBe(true);
+	});
+
+	it('keeps the previous schedule when any schedule week fails', async () => {
+		const out = await runPipeline(
+			fakeDeps({ feeds: {}, scheduleOk: 'one-week-fails', previousSchedule: PREV_SCHEDULE_JSON })
+		);
+		expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
+	});
+
+	it('omits schedule.json when a week fails and there is no previous schedule', async () => {
+		const out = await runPipeline(fakeDeps({ feeds: {}, scheduleOk: 'one-week-fails' }));
+		expect(out.files.has('nhl/schedule.json')).toBe(false);
+	});
+
+	it.each(['six-days', 'bad-json', 'empty'] as const)(
+		'treats a %s week response as a failed schedule',
+		async (mode) => {
+			const deps = fakeDeps({ feeds: {}, scheduleOk: mode, previousSchedule: PREV_SCHEDULE_JSON });
+			const out = await runPipeline(deps);
+			expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
+			expect(deps.logged.some((m) => m.toLowerCase().includes('schedule'))).toBe(true);
+		}
+	);
+
+	it('keeps first-seen snapshots from previous day files', async () => {
+		const first = await runPipeline(
+			fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true })
+		);
+		const fresh = JSON.parse(first.files.get('nhl/news/2026-12-03.json')!) as Article[];
+		const stored = { ...fresh[0], firstSeen: '2026-12-02T16:00:00.000Z' };
+		const out = await runPipeline(
+			fakeDeps({
+				feeds: { dailyfaceoff: SAME_ITEM_EDITED_RSS },
+				scheduleOk: true,
+				previousFiles: {
+					'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] }),
+					'nhl/news/2026-12-02.json': JSON.stringify([stored])
+				}
+			})
+		);
+		expect(out.files.has('nhl/news/2026-12-03.json')).toBe(false);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-02.json')!) as Article[];
+		expect(day[0].title).toBe('Original title');
+	});
+
+	it('skips unsafe day keys, drops invalid articles and tolerates bad JSON', async () => {
+		const deps = fakeDeps({
+			feeds: {},
+			scheduleOk: true,
+			previousFiles: {
+				'nhl/news/index.json': JSON.stringify({
+					generatedAt: 'x',
+					days: ['../../etc/passwd', '2026-12-02', '2026-12-01']
+				}),
+				'nhl/news/2026-12-02.json': JSON.stringify([
+					{ ...PREV_ARTICLE, contentHtml: '<p>ok</p><script>alert(1)</script>' },
+					{ id: 1 }
+				]),
+				'nhl/news/2026-12-01.json': 'not json'
+			}
+		});
+		const out = await runPipeline(deps);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-02.json')!) as Article[];
+		expect(day).toHaveLength(1);
+		expect(day[0].contentHtml).not.toContain('script');
+		expect(deps.logged.some((m) => m.includes('../../etc/passwd'))).toBe(true);
+	});
+
+	it('rejects when reading the previous index throws', async () => {
+		const deps = fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true });
+		deps.readPrevious = (path) => Promise.reject(new Error(`network down reading ${path}`));
+		await expect(runPipeline(deps)).rejects.toThrow('nhl/news/index.json');
+	});
+
+	it('runs normally with a missing (null) previous index and stamps firstSeen = now', async () => {
+		const out = await runPipeline(
+			fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true })
+		);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-03.json')!) as Article[];
+		expect(day[0].firstSeen).toBe('2026-12-03T10:00:00.000Z');
+	});
+
+	it('treats an invalid previous index as empty', async () => {
+		const out = await runPipeline(
+			fakeDeps({
+				feeds: {},
+				scheduleOk: true,
+				previousFiles: { 'nhl/news/index.json': 'garbage' }
+			})
+		);
+		expect((JSON.parse(out.files.get('nhl/news/index.json')!) as NewsIndex).days).toEqual([]);
+	});
+});
