@@ -53,6 +53,8 @@ describe('daysToLoad', () => {
 		expect(
 			daysToLoad({ generatedAt: 'x', days: ['../evil', '2026-12-01', 'nope'] }, cutoff, 7)
 		).toEqual(['2026-12-01']));
+	it('loads nothing for an Invalid Date cutoff', () =>
+		expect(daysToLoad({ generatedAt: 'x', days: ['2026-12-01'] }, new Date('x'), 7)).toEqual([]));
 	it('exports the default window', () => expect(NEWS_DAYS_TO_LOAD).toBe(7));
 });
 
@@ -94,7 +96,38 @@ describe('selectVisibleArticles', () => {
 	});
 });
 
+describe('selectVisibleArticles edge cases', () => {
+	it('returns nothing when the first copy of an id is hidden and the second is visible', () => {
+		const hidden = { ...AFTER, id: 'dup' };
+		const visible = { ...BEFORE_DFO, id: 'dup' };
+		expect(selectVisibleArticles([hidden, visible], cutoff, [])).toEqual([]);
+	});
+	it('returns nothing for an Invalid Date cutoff', () =>
+		expect(selectVisibleArticles([BEFORE_DFO], new Date('x'), [])).toEqual([]));
+	it('skips null, number, string and array elements without throwing', () => {
+		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
+		expect(selectVisibleArticles([...junk, BEFORE_DFO], cutoff, []).map((a) => a.id)).toEqual([
+			BEFORE_DFO.id
+		]);
+	});
+});
+
 describe('findReadableArticle', () => {
+	it('returns null when the first copy of an id is hidden and the second is visible', () => {
+		const hidden = { ...AFTER, id: 'dup' };
+		const visible = { ...BEFORE_DFO, id: 'dup' };
+		expect(findReadableArticle([hidden, visible], 'dup', cutoff)).toBeNull();
+	});
+	it('returns null for an article exactly at the cutoff instant', () =>
+		expect(findReadableArticle([AT_CUTOFF], AT_CUTOFF.id, cutoff)).toBeNull());
+	it('returns null for an Invalid Date cutoff', () =>
+		expect(findReadableArticle([BEFORE_DFO], BEFORE_DFO.id, new Date('x'))).toBeNull());
+	it('skips null, number, string and array elements without throwing', () => {
+		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
+		expect(findReadableArticle(junk, BEFORE_DFO.id, cutoff)).toBeNull();
+		expect(findReadableArticle([...junk, BEFORE_DFO], BEFORE_DFO.id, cutoff)).toEqual(BEFORE_DFO);
+	});
+
 	it('refuses an article after the cutoff even by direct id', () =>
 		expect(findReadableArticle([AFTER], AFTER.id, cutoff)).toBeNull());
 	it('returns a visible article by id', () =>
