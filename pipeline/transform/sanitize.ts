@@ -30,11 +30,15 @@ export function sanitizeArticleHtml(html: string): string {
 			'th',
 			'td'
 		],
-		allowedAttributes: { a: ['href', 'rel', 'target'], img: ['src', 'alt'] },
+		allowedAttributes: { a: ['href', 'rel', 'target'], img: ['src', 'alt', 'referrerpolicy'] },
 		allowedSchemes: ['https'],
 		allowProtocolRelative: false,
 		nonTextTags: NON_TEXT_TAGS,
 		transformTags: {
+			img: (tagName, attribs): sanitizeHtml.Tag => ({
+				tagName,
+				attribs: { ...attribs, referrerpolicy: 'no-referrer' }
+			}),
 			a: (tagName, attribs): sanitizeHtml.Tag => {
 				const plain: sanitizeHtml.Attributes = {};
 				const href = attribs.href?.trim() ?? '';

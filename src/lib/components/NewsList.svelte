@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { effectiveTimestamp } from '../core/article-time';
 	import { formatArticleTime } from '../format';
+	import { articleDayKey } from '../news/day-key';
 	import { NHL_SOURCES } from '../news/sources';
 	import type { Article } from '../news/types';
 
@@ -18,7 +19,7 @@
 
 	// Day files are keyed by the UTC date of the effective timestamp.
 	function articleQuery(article: Article): string {
-		const day = effectiveTimestamp(article)?.toISOString().slice(0, 10) ?? '';
+		const day = articleDayKey(article) ?? '';
 		const query = new URLSearchParams({ day, id: article.id });
 		return query.toString();
 	}
@@ -30,7 +31,7 @@
 	<ul class="news">
 		{#each articles as article (article.id)}
 			<li>
-				<a href={resolve(`/article?${articleQuery(article)}`)}>{article.title}</a>
+				<a href={resolve(`article/?${articleQuery(article)}`)}>{article.title}</a>
 				<div class="meta">{sourceName(article.sourceId)} · {timeText(article)}</div>
 				<p>{article.summary}</p>
 			</li>

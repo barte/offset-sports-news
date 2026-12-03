@@ -1,9 +1,9 @@
 import { todayInTimeZone, type GameDate, addDays } from '../src/lib/core/game-date';
 import { nhl } from '../src/lib/leagues/nhl';
 import { NHL_SOURCES } from '../src/lib/news/sources';
-import type { Article, ScheduleFile } from '../src/lib/news/types';
+import type { Article, NewsSource, ScheduleFile } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
-import { parseFeed } from './transform/parse-feed';
+import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';
 import { sanitizeArticleHtml } from './transform/sanitize';
 import { buildGameDays, scheduleWeekStarts } from './transform/schedule';
@@ -43,7 +43,10 @@ function errorMessage(error: unknown): string {
 /** Read errors from deps.readPrevious propagate on purpose: never deploy without history. */
 async function readPreviousArticles(deps: PipelineDeps): Promise<Article[]> {
 	const indexText = await deps.readPrevious(INDEX_PATH);
-	if (indexText === null) return [];
+	if (indexText === null) {
+		deps.log('previous news index not found, starting with empty history');
+		return [];
+	}
 	const index = parseNewsIndex(tryParse(indexText));
 	if (index === null) {
 		deps.log('previous news index is invalid, treating as empty');
@@ -56,7 +59,10 @@ async function readPreviousArticles(deps: PipelineDeps): Promise<Article[]> {
 	const articles: Article[] = [];
 	for (const day of index.days) {
 		const text = await deps.readPrevious(`nhl/news/${day}.json`);
-		if (text === null) continue;
+		if (text === null) {
+			deps.log(`previous day file ${day} not found`);
+			continue;
+		}
 		const parsed = tryParse(text);
 		if (!Array.isArray(parsed)) {
 			deps.log(`previous day file ${day} is invalid, treating as empty`);
@@ -76,26 +82,38 @@ async function readPreviousArticles(deps: PipelineDeps): Promise<Article[]> {
 	return articles;
 }
 
-async function fetchIncoming(deps: PipelineDeps, nowIso: string): Promise<Article[]> {
+interface FetchedFeed {
+	source: NewsSource;
+	items: FeedItem[];
+}
+
+/** Fetches and parses every feed. Articles are built later, so firstSeen is stamped after the fetch. */
+async function fetchFeeds(deps: PipelineDeps): Promise<FetchedFeed[]> {
 	const results = await Promise.all(
-		NHL_SOURCES.map(async (source): Promise<Article[]> => {
+		NHL_SOURCES.map(async (source): Promise<FetchedFeed | null> => {
 			try {
-				const xml = await deps.fetchText(source.url);
-				const items = parseFeed(xml);
-				const articles: Article[] = [];
-				for (const item of items) {
-					const article = toArticle(item, source, nowIso);
-					if (article !== null) articles.push(article);
-				}
-				deps.log(`${source.id}: ${items.length} items, ${articles.length} NHL articles`);
-				return articles;
+				return { source, items: parseFeed(await deps.fetchText(source.url)) };
 			} catch (error) {
 				deps.log(`${source.id}: failed (${errorMessage(error)})`);
-				return [];
+				return null;
 			}
 		})
 	);
-	return results.flat();
+	return results.filter((feed): feed is FetchedFeed => feed !== null);
+}
+
+function toArticles(deps: PipelineDeps, feeds: readonly FetchedFeed[], nowIso: string): Article[] {
+	const articles: Article[] = [];
+	for (const { source, items } of feeds) {
+		const kept: Article[] = [];
+		for (const item of items) {
+			const article = toArticle(item, source, nowIso);
+			if (article !== null) kept.push(article);
+		}
+		deps.log(`${source.id}: ${items.length} items, ${kept.length} NHL articles`);
+		articles.push(...kept);
+	}
+	return articles;
 }
 
 /** Returns the schedule file text, or null on any failure (logged). */
@@ -150,8 +168,10 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	const files = new Map<string, string>();
 
 	const previous = await readPreviousArticles(deps);
-	const incoming = await fetchIncoming(deps, nowIso);
-	const merged = mergeArticles(previous, incoming, nowIso, WINDOW_DAYS);
+	const feeds = await fetchFeeds(deps);
+	const fetchedIso = deps.now().toISOString();
+	const incoming = toArticles(deps, feeds, fetchedIso);
+	const merged = mergeArticles(previous, incoming, fetchedIso, WINDOW_DAYS);
 	const byDay = groupByDay(merged);
 	const days = [...byDay.keys()].sort();
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));

@@ -1,5 +1,6 @@
 import { effectiveTimestamp } from '../../src/lib/core/article-time';
 import { parseInstant } from '../../src/lib/core/instant';
+import { articleDayKey } from '../../src/lib/news/day-key';
 import type { Article } from '../../src/lib/news/types';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -53,8 +54,9 @@ export function groupByDay(articles: readonly Article[]): Map<string, Article[]>
 	}
 	stamped.sort(compareNewestFirst);
 	const days = new Map<string, Article[]>();
-	for (const { article, time } of stamped) {
-		const key = new Date(time).toISOString().slice(0, 10);
+	for (const { article } of stamped) {
+		const key = articleDayKey(article);
+		if (key === null) continue;
 		const list = days.get(key);
 		if (list) list.push(article);
 		else days.set(key, [article]);

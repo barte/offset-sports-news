@@ -188,6 +188,36 @@ describe('runPipeline', () => {
 		expect(day[0].firstSeen).toBe('2026-12-03T10:00:00.000Z');
 	});
 
+	it('logs a missing previous index', async () => {
+		const deps = fakeDeps({ feeds: {}, scheduleOk: true });
+		await runPipeline(deps);
+		expect(deps.logged).toContain('previous news index not found, starting with empty history');
+	});
+
+	it('logs a listed previous day file that is missing', async () => {
+		const deps = fakeDeps({
+			feeds: {},
+			scheduleOk: true,
+			previousFiles: {
+				'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] })
+			}
+		});
+		await runPipeline(deps);
+		expect(deps.logged).toContain('previous day file 2026-12-02 not found');
+	});
+
+	it('stamps firstSeen from a now() read after the fetch', async () => {
+		const deps = fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true });
+		let calls = 0;
+		deps.now = () => new Date(Date.UTC(2026, 11, 3, 10, 5 * calls++));
+		const out = await runPipeline(deps);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-03.json')!) as Article[];
+		expect(day[0].firstSeen).toBe('2026-12-03T10:05:00.000Z');
+		expect((JSON.parse(out.files.get('nhl/news/index.json')!) as NewsIndex).generatedAt).toBe(
+			'2026-12-03T10:00:00.000Z'
+		);
+	});
+
 	it('treats an invalid previous index as empty', async () => {
 		const out = await runPipeline(
 			fakeDeps({

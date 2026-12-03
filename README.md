@@ -37,7 +37,7 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 - **Sources:** the RSS feeds listed in `src/lib/news/sources.ts` and the NHL schedule API (`api-web.nhle.com`). Only the pipeline calls them, never the browser.
 - **Previous state:** each run reads the previously deployed data from the live site (`--previous` defaults to `static/data`), keeps the first version it saw of each article, and drops articles older than 30 days.
 - **Article text is never committed.** `static/data/` is gitignored. The text exists only in the deployed site output, in a 30-day rolling window.
-- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes and on every push to `main`, then builds and deploys. If every source fails, the job fails and the live site stays as it is.
+- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes and on every push to `main`, then builds and deploys. If nothing can be produced, or the previous data can't be read, the job fails and the live site stays as it is.
 - GitHub disables scheduled workflows after 60 days without repository activity. If the site stops updating, re-enable the workflow in the Actions tab.
 
 ## License

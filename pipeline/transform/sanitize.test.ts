@@ -9,11 +9,26 @@ describe('sanitizeArticleHtml', () => {
 		);
 		expect(out).not.toMatch(/script|iframe|onclick|onerror|javascript:/i);
 		expect(out).toContain('<p>Hi</p>');
-		expect(out).toMatch(/<img src="https:\/\/e\.com\/a\.jpg" ?\/?>/);
+		expect(out).toMatch(/<img src="https:\/\/e\.com\/a\.jpg" referrerpolicy="no-referrer" ?\/?>/);
 		const link = out.match(/<a [^>]*>ok<\/a>/)![0];
 		['href="https://e.com/ok"', 'rel="noopener noreferrer nofollow"', 'target="_blank"'].forEach(
 			(attr) => expect(link).toContain(attr)
 		);
+	});
+	it('sets referrerpolicy="no-referrer" on kept images, overwriting a feed value', () => {
+		const plain = sanitizeArticleHtml('<img src="https://e.com/a.jpg">');
+		expect(plain).toContain('referrerpolicy="no-referrer"');
+		const forced = sanitizeArticleHtml(
+			'<img src="https://e.com/a.jpg" referrerpolicy="unsafe-url" alt="x">'
+		);
+		expect(forced).toContain('referrerpolicy="no-referrer"');
+		expect(forced).not.toContain('unsafe-url');
+	});
+	it('is idempotent', () => {
+		const once = sanitizeArticleHtml(
+			'<p>Hi</p><img src="https://e.com/a.jpg" alt="x"><a href="https://e.com/ok">ok</a>'
+		);
+		expect(sanitizeArticleHtml(once)).toBe(once);
 	});
 	it('drops http (non-https) images', () =>
 		expect(sanitizeArticleHtml('<img src="http://e.com/a.jpg">')).toBe(''));
