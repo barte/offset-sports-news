@@ -1,7 +1,20 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
 import type { Article, NewsIndex, ScheduleFile } from '../src/lib/news/types';
 import { runPipeline, type PipelineDeps } from './pipeline';
+
+vi.mock('./transform/to-article', async (importOriginal) => {
+	const actual = await importOriginal<typeof import('./transform/to-article')>();
+	return {
+		...actual,
+		toArticle: (
+			...args: Parameters<typeof actual.toArticle>
+		): ReturnType<typeof actual.toArticle> => {
+			if (args[1].id === 'yahoo') throw new Error('conversion exploded');
+			return actual.toArticle(...args);
+		}
+	};
+});
 
 const LONG = 'Lorem ipsum dolor sit amet. '.repeat(15);
 
@@ -106,6 +119,23 @@ describe('runPipeline', () => {
 		const out = await runPipeline(deps);
 		expect(out.files.has('nhl/news/2026-12-03.json')).toBe(true);
 		expect(deps.logged.some((m) => m.includes('yahoo'))).toBe(true);
+	});
+
+	it('continues when converting one source throws and logs it', async () => {
+		const deps = fakeDeps({
+			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: ONE_ITEM_RSS },
+			scheduleOk: true
+		});
+		const out = await runPipeline(deps);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-03.json')!) as Article[];
+		expect(day.length).toBeGreaterThan(0);
+		expect(day.every((a) => a.sourceId === 'dailyfaceoff')).toBe(true);
+		expect(deps.logged.some((m) => m.includes('yahoo') && m.includes('conversion exploded'))).toBe(
+			true
+		);
+		expect(deps.logged.some((m) => m.startsWith('yahoo:') && m.includes('NHL articles'))).toBe(
+			false
+		);
 	});
 
 	it('keeps the previous schedule when any schedule week fails', async () => {

@@ -105,13 +105,17 @@ async function fetchFeeds(deps: PipelineDeps): Promise<FetchedFeed[]> {
 function toArticles(deps: PipelineDeps, feeds: readonly FetchedFeed[], nowIso: string): Article[] {
 	const articles: Article[] = [];
 	for (const { source, items } of feeds) {
-		const kept: Article[] = [];
-		for (const item of items) {
-			const article = toArticle(item, source, nowIso);
-			if (article !== null) kept.push(article);
+		try {
+			const kept: Article[] = [];
+			for (const item of items) {
+				const article = toArticle(item, source, nowIso);
+				if (article !== null) kept.push(article);
+			}
+			deps.log(`${source.id}: ${items.length} items, ${kept.length} NHL articles`);
+			articles.push(...kept);
+		} catch (error) {
+			deps.log(`${source.id}: failed (${errorMessage(error)})`);
 		}
-		deps.log(`${source.id}: ${items.length} items, ${kept.length} NHL articles`);
-		articles.push(...kept);
 	}
 	return articles;
 }
