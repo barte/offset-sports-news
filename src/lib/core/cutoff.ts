@@ -16,10 +16,18 @@ export const FALLBACK_HOUR_UTC = 12;
  * simply absent). Only entries for the earliest later game date are used. If
  * several entries share that date, the earliest start wins, independent of
  * input order. If any of them has an invalid start, or there is no later
- * entry, the result is D+1 at 12:00 UTC. A start is valid only as an ISO-8601
- * instant with an explicit Z or +-hh:mm offset; zone-less or loose formats are
- * invalid, since they would be parsed as local time. The function never skips
- * past an invalid next entry, since that would widen the visible window.
+ * entry, the result is D+1 at FALLBACK_HOUR_UTC:00 UTC. A start is valid only
+ * as an ISO-8601 instant with an explicit Z or +-hh:mm offset and a real
+ * calendar date; zone-less or loose formats are invalid, since they would be
+ * parsed as local time. The function never skips past an invalid next entry,
+ * since that would widen the visible window.
+ *
+ * Plausibility bound: the chosen start must not be later than the day after
+ * the next game date at FALLBACK_HOUR_UTC:00 UTC (inclusive). A later start
+ * is treated as bad data and the D+1 fallback is used instead, so a wrong
+ * start time can never widen the visible window.
+ *
+ * An invalid cutoffGameDate throws a RangeError (fails closed).
  */
 export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
 	let nextDate: GameDate | undefined;
@@ -40,12 +48,20 @@ export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonl
 			}
 			if (earliest === undefined || start.getTime() < earliest.getTime()) earliest = start;
 		}
-		if (allValid && earliest !== undefined) return earliest;
+		if (allValid && earliest !== undefined) {
+			const bound = fallbackInstant(nextDate, 1);
+			if (earliest.getTime() <= bound.getTime()) return earliest;
+		}
 	}
-	const hour = String(FALLBACK_HOUR_UTC).padStart(2, '0');
-	return new Date(`${addDays(cutoffGameDate, 1)}T${hour}:00:00Z`);
+	return fallbackInstant(cutoffGameDate, 1);
 }
 
+function fallbackInstant(date: GameDate, days: number): Date {
+	const hour = String(FALLBACK_HOUR_UTC).padStart(2, '0');
+	return new Date(`${addDays(date, days)}T${hour}:00:00Z`);
+}
+
+/** Visible strictly before the cutoff; a null or invalid timestamp means hidden. */
 export function isVisible(timestamp: Date | null, cutoffInstant: Date): boolean {
 	if (timestamp === null) return false;
 	const t = timestamp.getTime();

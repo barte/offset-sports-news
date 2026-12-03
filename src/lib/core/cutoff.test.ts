@@ -81,6 +81,17 @@ describe('computeCutoffInstant hardening', () => {
 				{ gameDate: d('2026-12-02'), firstStartUTC: 'Dec 3 2026' }
 			]).toISOString()
 		).toBe('2026-12-02T12:00:00.000Z'));
+	it.each([
+		['9999-12-31T00:00:00Z', '2026-12-02T12:00:00.000Z'],
+		['2026-12-04T00:00:00Z', '2026-12-02T12:00:00.000Z'],
+		['2026-12-03T12:00:00Z', '2026-12-03T12:00:00.000Z']
+	])('bounds an implausibly late start %s to %s', (start, expected) =>
+		expect(
+			computeCutoffInstant(d('2026-12-01'), [
+				{ gameDate: d('2026-12-02'), firstStartUTC: start }
+			]).toISOString()
+		).toBe(expected)
+	);
 	it('accepts an explicit offset', () =>
 		expect(
 			computeCutoffInstant(d('2026-12-01'), [
