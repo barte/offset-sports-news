@@ -1,0 +1,4 @@
+# Private planning docs (design specs and implementation plans). Local only, never commit.
+docs/superpowers/
+
+.DS_Store
