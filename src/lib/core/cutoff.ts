@@ -1,4 +1,5 @@
 import { addDays, type GameDate } from './game-date';
+import { parseInstant } from './instant';
 
 export interface GameDay {
 	gameDate: GameDate;
@@ -6,14 +7,6 @@ export interface GameDay {
 }
 
 export const FALLBACK_HOUR_UTC = 12;
-
-const ISO_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/;
-
-function parseInstant(value: string): Date | null {
-	if (!ISO_INSTANT.test(value)) return null;
-	const date = new Date(value);
-	return Number.isNaN(date.getTime()) ? null : date;
-}
 
 /**
  * Cutoff instant for "watched through game date D": the first game start of
