@@ -30,6 +30,20 @@ export const FALLBACK_HOUR_UTC = 12;
  * An invalid cutoffGameDate throws a RangeError (fails closed).
  */
 export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
+	return computeCutoff(cutoffGameDate, gameDays).instant;
+}
+
+export interface Cutoff {
+	instant: Date;
+	/** The game date whose first start set the instant; null whenever the D+1 fallback was used. */
+	nextGameDate: GameDate | null;
+}
+
+/**
+ * Same rules as computeCutoffInstant (the single implementation), and also
+ * reports which game date set the instant, so the UI can explain the window.
+ */
+export function computeCutoff(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Cutoff {
 	let nextDate: GameDate | undefined;
 	for (const day of gameDays) {
 		if (day.gameDate > cutoffGameDate && (nextDate === undefined || day.gameDate < nextDate)) {
@@ -50,10 +64,12 @@ export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonl
 		}
 		if (allValid && earliest !== undefined) {
 			const bound = fallbackInstant(nextDate, 1);
-			if (earliest.getTime() <= bound.getTime()) return earliest;
+			if (earliest.getTime() <= bound.getTime()) {
+				return { instant: earliest, nextGameDate: nextDate };
+			}
 		}
 	}
-	return fallbackInstant(cutoffGameDate, 1);
+	return { instant: fallbackInstant(cutoffGameDate, 1), nextGameDate: null };
 }
 
 function fallbackInstant(date: GameDate, days: number): Date {

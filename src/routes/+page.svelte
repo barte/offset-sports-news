@@ -3,9 +3,9 @@
 	import CutoffPicker from '../lib/components/CutoffPicker.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
 	import { todayInTimeZone, type GameDate } from '../lib/core/game-date';
-	import { cutoffInstantFor } from '../lib/core/schedule-cutoff';
+	import { cutoffFor } from '../lib/core/schedule-cutoff';
 	import { getCutoffGameDate } from '../lib/core/settings';
-	import { formatGameDate } from '../lib/format';
+	import { formatArticleTime, formatGameDate } from '../lib/format';
 	import { nhl } from '../lib/leagues/nhl';
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
@@ -25,8 +25,16 @@
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
 	let requestCounter = 0;
 
-	// cutoffInstantFor validates the schedule and falls back conservatively when it is null.
-	const cutoffInstant = $derived(cutoff === null ? null : cutoffInstantFor(cutoff, schedule));
+	// cutoffFor validates the schedule and falls back conservatively when it is null.
+	const cutoffResult = $derived(cutoff === null ? null : cutoffFor(cutoff, schedule));
+	const cutoffInstant = $derived(cutoffResult === null ? null : cutoffResult.instant);
+	const windowText = $derived.by(() => {
+		if (cutoffResult === null) return '';
+		const local = formatArticleTime(cutoffResult.instant.toISOString());
+		return cutoffResult.nextGameDate === null
+			? `Game dates follow North American time, so news is shown until ${local} your time.`
+			: `Game dates follow North American time, so news is shown until the first game of ${formatGameDate(cutoffResult.nextGameDate)} starts (${local} your time).`;
+	});
 	const instantMs = $derived(cutoffInstant === null ? null : cutoffInstant.getTime());
 
 	// Always filtered from the current settings, never once at load time.
@@ -85,6 +93,9 @@
 		Showing {nhl.name} content up to the games of {formatGameDate(cutoff)}
 		<a href={resolve('/settings')}>Change</a>
 	</p>
+	{#if scheduleDone}
+		<p class="window">{windowText}</p>
+	{/if}
 	{#if !scheduleDone || status === 'loading'}
 		<p>Loading news…</p>
 	{:else if status === 'unavailable'}
@@ -99,5 +110,9 @@
 		padding: 0.5rem 0.75rem;
 		background: #eef;
 		border-radius: 0.25rem;
+	}
+	.window {
+		font-size: 0.85rem;
+		color: #555;
 	}
 </style>

@@ -1,5 +1,5 @@
 import type { ScheduleFile } from '../news/types';
-import { computeCutoffInstant, type GameDay } from './cutoff';
+import { computeCutoff, type Cutoff, type GameDay } from './cutoff';
 import { isGameDate, type GameDate } from './game-date';
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -43,16 +43,21 @@ function validSchedule(
  *
  * An invalid cutoffGameDate throws a RangeError (fails closed).
  */
-export function cutoffInstantFor(cutoffGameDate: GameDate, schedule: ScheduleFile | null): Date {
+export function cutoffFor(cutoffGameDate: GameDate, schedule: unknown): Cutoff {
 	if (!isGameDate(cutoffGameDate)) {
 		throw new RangeError(`Invalid game date: ${String(cutoffGameDate)}`);
 	}
 	const valid = validSchedule(schedule);
 	if (valid === null || cutoffGameDate < valid.from || cutoffGameDate >= valid.to) {
-		return computeCutoffInstant(cutoffGameDate, []);
+		return computeCutoff(cutoffGameDate, []);
 	}
 	const covered = valid.gameDays.filter(
 		(day) => day.gameDate >= valid.from && day.gameDate < valid.to
 	);
-	return computeCutoffInstant(cutoffGameDate, covered);
+	return computeCutoff(cutoffGameDate, covered);
+}
+
+/** The instant of cutoffFor; same rules and fail-closed behaviour. */
+export function cutoffInstantFor(cutoffGameDate: GameDate, schedule: ScheduleFile | null): Date {
+	return cutoffFor(cutoffGameDate, schedule).instant;
 }

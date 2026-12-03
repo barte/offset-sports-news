@@ -2,7 +2,6 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
-	import { effectiveTimestamp } from '../../lib/core/article-time';
 	import { todayInTimeZone, type GameDate } from '../../lib/core/game-date';
 	import { cutoffInstantFor } from '../../lib/core/schedule-cutoff';
 	import { getCutoffGameDate } from '../../lib/core/settings';
@@ -45,10 +44,7 @@
 			? ''
 			: (NHL_SOURCES.find((source) => source.id === article.sourceId)?.name ?? article.sourceId)
 	);
-	const timeText = $derived.by(() => {
-		const timestamp = article === null ? null : effectiveTimestamp(article);
-		return timestamp === null ? '' : formatArticleTime(timestamp.toISOString());
-	});
+	const timeText = $derived(article === null ? '' : formatArticleTime(article.published));
 
 	$effect(() => {
 		void fetchJson<ScheduleFile>(dataUrl('nhl/schedule.json')).then((file) => {

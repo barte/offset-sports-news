@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleFile } from '../news/types';
 import type { GameDate } from './game-date';
-import { cutoffInstantFor } from './schedule-cutoff';
+import { cutoffFor, cutoffInstantFor } from './schedule-cutoff';
 
 const schedule: ScheduleFile = {
 	generatedAt: '2026-12-03T10:00:00.000Z',
@@ -78,4 +78,28 @@ describe('cutoffInstantFor', () => {
 				gameDays: [{ gameDate: '2026-11-04' as GameDate, firstStartUTC: '2026-11-05T00:00:00Z' }]
 			})
 		).toBe('2026-11-05T00:00:00.000Z'));
+});
+
+describe('cutoffFor', () => {
+	const at = (d: string, s: unknown): ReturnType<typeof cutoffFor> => cutoffFor(d as GameDate, s);
+	it('returns the next game date inside coverage', () => {
+		const result = at('2026-12-01', schedule);
+		expect(result.nextGameDate).toBe('2026-12-02');
+		expect(result.instant.getTime()).toBe(
+			cutoffInstantFor('2026-12-01' as GameDate, schedule).getTime()
+		);
+	});
+	it('returns null for a null schedule', () => {
+		const result = at('2026-12-01', null);
+		expect(result.nextGameDate).toBeNull();
+		expect(result.instant.toISOString()).toBe('2026-12-02T12:00:00.000Z');
+	});
+	it('returns null for D outside coverage', () => {
+		expect(at('2026-10-01', schedule).nextGameDate).toBeNull();
+		const after = at('2026-12-10', schedule);
+		expect(after.nextGameDate).toBeNull();
+		expect(after.instant.toISOString()).toBe('2026-12-11T12:00:00.000Z');
+	});
+	it('returns null for a malformed schedule', () =>
+		expect(at('2026-12-01', { coverage: 1 }).nextGameDate).toBeNull());
 });
