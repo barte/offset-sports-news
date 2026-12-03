@@ -17,6 +17,7 @@
 
 <h1>Settings</h1>
 <h2>{nhl.name} spoiler cutoff</h2>
+<p>You only see news, results and standings from before the first game of the next game day.</p>
 <CutoffPicker value={cutoff} max={today} onSave={saveCutoff} />
 <p>
 	<button type="button" onclick={() => settings.clearCutoff(nhl.id)}>Clear cutoff</button>

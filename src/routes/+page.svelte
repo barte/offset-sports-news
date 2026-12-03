@@ -26,7 +26,7 @@
 	<CutoffPicker value={null} max={today} onSave={saveCutoff} />
 {:else}
 	<p class="banner">
-		Showing NHL content up to the games of {formatGameDate(cutoff)}
+		Showing {nhl.name} content up to the games of {formatGameDate(cutoff)}
 		<a href={resolve('/settings')}>Change</a>
 	</p>
 	<p>News is coming soon.</p>

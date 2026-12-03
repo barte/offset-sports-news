@@ -29,6 +29,17 @@ export function writeSettings(
 	}
 }
 
+/** Calls `refresh` when a page is shown again or its tab becomes visible. Returns an unsubscribe function. */
+export function onSettingsRefresh(target: EventTarget, refresh: () => void): () => void {
+	const listener = (): void => refresh();
+	target.addEventListener('pageshow', listener);
+	target.addEventListener('visibilitychange', listener);
+	return () => {
+		target.removeEventListener('pageshow', listener);
+		target.removeEventListener('visibilitychange', listener);
+	};
+}
+
 /** Subscribes to cross-tab `storage` events for our key. Returns an unsubscribe function. */
 export function onSettingsChanged(
 	target: EventTarget,

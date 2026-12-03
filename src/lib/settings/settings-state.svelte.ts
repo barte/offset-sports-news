@@ -1,7 +1,7 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
 import { withCutoff, withoutCutoff, type Settings } from '../core/settings';
-import { onSettingsChanged, readSettings, writeSettings } from './storage';
+import { onSettingsChanged, onSettingsRefresh, readSettings, writeSettings } from './storage';
 
 export class SettingsState {
 	current = $state<Settings | null>(null);
@@ -25,9 +25,18 @@ export class SettingsState {
 
 	/** Follows changes made in other tabs. Returns an unsubscribe function. */
 	connect(target: EventTarget): () => void {
-		return onSettingsChanged(target, (settings) => {
+		const offChanged = onSettingsChanged(target, (settings) => {
 			this.current = settings;
 		});
+		// Re-read when a tab comes back (bfcache restore, tab switch): storage events can be missed.
+		const offRefresh = onSettingsRefresh(target, () => {
+			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
+			this.current = readSettings(this.#getStorage);
+		});
+		return () => {
+			offChanged();
+			offRefresh();
+		};
 	}
 }
 

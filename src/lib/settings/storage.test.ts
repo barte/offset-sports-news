@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { parseSettings, type Settings } from '../core/settings';
-import { SETTINGS_KEY, onSettingsChanged, readSettings, writeSettings } from './storage';
+import {
+	SETTINGS_KEY,
+	onSettingsChanged,
+	onSettingsRefresh,
+	readSettings,
+	writeSettings
+} from './storage';
 
 const valid =
 	'{"version":1,"leagues":{"nhl":{"cutoffGameDate":"2026-12-02"}},"disabledSources":[]}';
@@ -81,5 +87,19 @@ describe('onSettingsChanged', () => {
 		off();
 		target.dispatchEvent(storageEvent(SETTINGS_KEY, valid));
 		expect(calls).toBe(0);
+	});
+});
+
+describe('onSettingsRefresh', () => {
+	it('refreshes on pageshow and visibilitychange, and stops after unsubscribe', () => {
+		const target = new EventTarget();
+		let calls = 0;
+		const off = onSettingsRefresh(target, () => calls++);
+		target.dispatchEvent(new Event('pageshow'));
+		target.dispatchEvent(new Event('visibilitychange'));
+		expect(calls).toBe(2);
+		off();
+		target.dispatchEvent(new Event('pageshow'));
+		expect(calls).toBe(2);
 	});
 });

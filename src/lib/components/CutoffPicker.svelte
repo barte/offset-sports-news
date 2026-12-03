@@ -34,6 +34,9 @@
 			required
 		/>
 	</label>
+	<p class="hint">
+		Game days use North American dates. Games played overnight in Europe count as the previous day.
+	</p>
 	<button type="submit" disabled={!valid}>Save</button>
 </form>
 
@@ -49,6 +52,11 @@
 		display: flex;
 		flex-direction: column;
 		gap: 0.25rem;
+	}
+
+	.hint {
+		margin: 0;
+		font-size: 0.875rem;
 	}
 
 	input,
