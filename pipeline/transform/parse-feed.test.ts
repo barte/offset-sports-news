@@ -86,3 +86,22 @@ describe('parseFeed', () => {
 		expect(item.categories).toEqual(['NHL']);
 	});
 });
+
+describe('parseFeed repeated elements', () => {
+	const wrap = (item: string): string =>
+		`<?xml version="1.0"?><rss version="2.0"><channel><item>${item}</item></channel></rss>`;
+
+	it('reads the first non-empty link when an empty app-deep-link link follows', () => {
+		const xml = wrap(
+			'<title>T</title><link><![CDATA[ https://example.com/nhl/article/x ]]></link><link type="app-deep-link-field"></link>'
+		);
+		expect(parseFeed(xml)[0].link).toBe('https://example.com/nhl/article/x');
+	});
+
+	it('takes the first non-empty value of a duplicated title', () => {
+		const xml = wrap(
+			'<title></title><title>Real</title><title>Other</title><link>https://example.com/a</link>'
+		);
+		expect(parseFeed(xml)[0].title).toBe('Real');
+	});
+});

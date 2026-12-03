@@ -26,7 +26,14 @@ function asRecord(value: unknown): Record<string, unknown> | null {
 		: null;
 }
 
+/** A repeated element parses to an array; use the first non-empty string. */
 function text(value: unknown): string {
+	if (Array.isArray(value)) {
+		for (const entry of value as unknown[]) {
+			if (typeof entry === 'string' && entry.trim() !== '') return entry.trim();
+		}
+		return '';
+	}
 	return typeof value === 'string' ? value.trim() : '';
 }
 
