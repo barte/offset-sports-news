@@ -8,9 +8,22 @@ export interface GameDay {
 
 export const FALLBACK_HOUR_UTC = 12;
 
+/** The cutoff instant only; see computeCutoff. */
+export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
+	return computeCutoff(cutoffGameDate, gameDays).instant;
+}
+
+export interface Cutoff {
+	instant: Date;
+	/** The game date whose first start set the instant; null whenever the D+1 fallback was used. */
+	nextGameDate: GameDate | null;
+}
+
 /**
- * Cutoff instant for "watched through game date D": the first game start of
- * the next game date after D. Content is visible only strictly before it.
+ * Cutoff for "watched through game date D": the instant is the first game
+ * start of the next game date after D, and nextGameDate is that date (null
+ * whenever the D+1 fallback was used). Content is visible only strictly
+ * before the instant.
  *
  * Caller contract: pass every known game date after D (dates without games are
  * simply absent). Only entries for the earliest later game date are used. If
@@ -28,20 +41,6 @@ export const FALLBACK_HOUR_UTC = 12;
  * start time can never widen the visible window.
  *
  * An invalid cutoffGameDate throws a RangeError (fails closed).
- */
-export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
-	return computeCutoff(cutoffGameDate, gameDays).instant;
-}
-
-export interface Cutoff {
-	instant: Date;
-	/** The game date whose first start set the instant; null whenever the D+1 fallback was used. */
-	nextGameDate: GameDate | null;
-}
-
-/**
- * Same rules as computeCutoffInstant (the single implementation), and also
- * reports which game date set the instant, so the UI can explain the window.
  */
 export function computeCutoff(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Cutoff {
 	let nextDate: GameDate | undefined;

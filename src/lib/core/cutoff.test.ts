@@ -104,27 +104,29 @@ describe('computeCutoff', () => {
 	it('reports the next game date when the start comes from it', () => {
 		const result = computeCutoff(d('2026-12-02'), days);
 		expect(result.nextGameDate).toBe('2026-12-03');
+		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), days));
 		expect(result.instant.toISOString()).toBe('2026-12-04T00:00:00.000Z');
 	});
 	it('reports null with no later day', () => {
 		const result = computeCutoff(d('2026-12-03'), days);
 		expect(result.nextGameDate).toBeNull();
-		expect(result.instant.getTime()).toBe(computeCutoffInstant(d('2026-12-03'), days).getTime());
+		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-03'), days));
 	});
 	it('reports null with an invalid next start', () => {
 		const bad: GameDay[] = [{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-04 00:00' }];
 		const result = computeCutoff(d('2026-12-02'), bad);
 		expect(result.nextGameDate).toBeNull();
+		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), bad));
 		expect(result.instant.toISOString()).toBe('2026-12-03T12:00:00.000Z');
 	});
 	it('reports null when the plausibility bound fails', () => {
 		const far: GameDay[] = [{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-05T12:00:01Z' }];
 		const result = computeCutoff(d('2026-12-02'), far);
 		expect(result.nextGameDate).toBeNull();
-		expect(result.instant.getTime()).toBe(computeCutoffInstant(d('2026-12-02'), far).getTime());
+		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), far));
 	});
 	it('matches computeCutoffInstant in the normal case', () =>
-		expect(computeCutoff(d('2026-12-01'), days).instant.getTime()).toBe(
-			computeCutoffInstant(d('2026-12-01'), days).getTime()
+		expect(computeCutoff(d('2026-12-01'), days).instant).toEqual(
+			computeCutoffInstant(d('2026-12-01'), days)
 		));
 });

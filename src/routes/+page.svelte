@@ -5,7 +5,7 @@
 	import { todayInTimeZone, type GameDate } from '../lib/core/game-date';
 	import { cutoffFor } from '../lib/core/schedule-cutoff';
 	import { getCutoffGameDate } from '../lib/core/settings';
-	import { formatArticleTime, formatGameDate } from '../lib/format';
+	import { formatGameDate } from '../lib/format';
 	import { nhl } from '../lib/leagues/nhl';
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
@@ -30,10 +30,9 @@
 	const cutoffInstant = $derived(cutoffResult === null ? null : cutoffResult.instant);
 	const windowText = $derived.by(() => {
 		if (cutoffResult === null) return '';
-		const local = formatArticleTime(cutoffResult.instant.toISOString());
 		return cutoffResult.nextGameDate === null
-			? `Game dates follow North American time, so news is shown until ${local} your time.`
-			: `Game dates follow North American time, so news is shown until the first game of ${formatGameDate(cutoffResult.nextGameDate)} starts (${local} your time).`;
+			? "Game dates follow North American time. You'll see news published before the next game day starts."
+			: `Game dates follow North American time. You'll see news published before the games of ${formatGameDate(cutoffResult.nextGameDate)} start.`;
 	});
 	const instantMs = $derived(cutoffInstant === null ? null : cutoffInstant.getTime());
 
@@ -93,14 +92,12 @@
 		Showing {nhl.name} content up to the games of {formatGameDate(cutoff)}
 		<a href={resolve('/settings')}>Change</a>
 	</p>
-	{#if scheduleDone}
-		<p class="window">{windowText}</p>
-	{/if}
 	{#if !scheduleDone || status === 'loading'}
 		<p>Loading news…</p>
 	{:else if status === 'unavailable'}
 		<p>News data isn't available right now.</p>
 	{:else}
+		<p class="window">{windowText}</p>
 		<NewsList articles={visible} />
 	{/if}
 {/if}
