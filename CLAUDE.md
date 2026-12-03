@@ -124,6 +124,7 @@ npm run format                # Prettier write
 npm test                      # Vitest, single run
 npx vitest run src/lib/core/cutoff.test.ts -t "<test name>"   # single test
 BASE_PATH=/offset-sports-news npm run build   # build for the GitHub Pages sub-path
+BASE_PATH=/offset-sports-news npm run preview # preview that build (without BASE_PATH the CSS 404s and the page is blank)
 ```
 
 `npm run pipeline` (fetch data into `static/data/`) arrives with the data pipeline.
