@@ -75,3 +75,19 @@ export function withoutCutoff(settings: Settings | null, leagueId: string): Sett
 	delete leagues[leagueId];
 	return { version: SETTINGS_VERSION, leagues, disabledSources: [...settings.disabledSources] };
 }
+
+/** Enables or disables one news source. Never touches the cutoff. Unknown ids are kept. */
+export function withSourceEnabled(
+	settings: Settings | null,
+	sourceId: string,
+	enabled: boolean
+): Settings {
+	const disabled = new Set(settings?.disabledSources ?? []);
+	if (enabled) disabled.delete(sourceId);
+	else disabled.add(sourceId);
+	return {
+		version: SETTINGS_VERSION,
+		leagues: { ...settings?.leagues },
+		disabledSources: [...disabled].sort()
+	};
+}
