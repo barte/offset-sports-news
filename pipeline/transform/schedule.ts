@@ -28,6 +28,7 @@ export function buildGameDays(responses: readonly unknown[]): GameDay[] | null {
 	const earliest = new Map<GameDate, { time: number; start: string }>();
 	for (const response of responses) {
 		if (!isRecord(response) || !Array.isArray(response.gameWeek)) return null;
+		if (response.gameWeek.length === 0) return null;
 		for (const day of response.gameWeek as unknown[]) {
 			if (!isRecord(day) || !isGameDate(day.date) || !Array.isArray(day.games)) return null;
 			for (const game of day.games as unknown[]) {

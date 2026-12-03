@@ -38,6 +38,14 @@ describe('buildGameDays', () => {
 
 	it('returns null for no responses', () => expect(buildGameDays([])).toBeNull());
 
+	it('returns null when a response has an empty gameWeek', () =>
+		expect(
+			buildGameDays([
+				week([{ date: '2026-12-01', games: [{ startTimeUTC: '2026-12-02T00:00:00Z' }] }]),
+				week([])
+			])
+		).toBeNull());
+
 	it('compares by parsed time, not string order, and keeps the original string', () =>
 		expect(
 			buildGameDays([
