@@ -48,3 +48,43 @@ describe('isVisible', () => {
 	it('hides content with an invalid timestamp', () =>
 		expect(isVisible(new Date('nope'), cutoff)).toBe(false));
 });
+
+describe('computeCutoffInstant hardening', () => {
+	const early = { gameDate: d('2026-12-02'), firstStartUTC: '2026-12-03T00:30:00Z' };
+	const late = { gameDate: d('2026-12-02'), firstStartUTC: '2026-12-03T02:00:00Z' };
+	const bad = { gameDate: d('2026-12-02'), firstStartUTC: 'not-a-date' };
+	it('uses the earliest start among duplicate entries (late first)', () =>
+		expect(computeCutoffInstant(d('2026-12-01'), [late, early]).toISOString()).toBe(
+			'2026-12-03T00:30:00.000Z'
+		));
+	it('uses the earliest start among duplicate entries (early first)', () =>
+		expect(computeCutoffInstant(d('2026-12-01'), [early, late]).toISOString()).toBe(
+			'2026-12-03T00:30:00.000Z'
+		));
+	it('falls back when any duplicate entry is invalid (valid first)', () =>
+		expect(computeCutoffInstant(d('2026-12-01'), [early, bad]).toISOString()).toBe(
+			'2026-12-02T12:00:00.000Z'
+		));
+	it('falls back when any duplicate entry is invalid (invalid first)', () =>
+		expect(computeCutoffInstant(d('2026-12-01'), [bad, early]).toISOString()).toBe(
+			'2026-12-02T12:00:00.000Z'
+		));
+	it('falls back when the start has no zone suffix', () =>
+		expect(
+			computeCutoffInstant(d('2026-12-01'), [
+				{ gameDate: d('2026-12-02'), firstStartUTC: '2026-12-03T00:30:00' }
+			]).toISOString()
+		).toBe('2026-12-02T12:00:00.000Z'));
+	it('falls back when the start is a loose date format', () =>
+		expect(
+			computeCutoffInstant(d('2026-12-01'), [
+				{ gameDate: d('2026-12-02'), firstStartUTC: 'Dec 3 2026' }
+			]).toISOString()
+		).toBe('2026-12-02T12:00:00.000Z'));
+	it('accepts an explicit offset', () =>
+		expect(
+			computeCutoffInstant(d('2026-12-01'), [
+				{ gameDate: d('2026-12-02'), firstStartUTC: '2026-12-02T19:30:00-05:00' }
+			]).toISOString()
+		).toBe('2026-12-03T00:30:00.000Z'));
+});
