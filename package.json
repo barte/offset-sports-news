@@ -11,7 +11,7 @@
 		"#lib/*": "./src/lib/*"
 	},
 	"scripts": {
-		"start": "npm run pipeline && vite dev",
+		"start": "npm run pipeline; vite dev",
 		"dev": "vite dev",
 		"build": "vite build",
 		"preview": "vite preview",
