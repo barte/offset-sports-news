@@ -28,6 +28,9 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 - Explicit return types on exported functions.
 - Format with Prettier and lint with ESLint (with the SvelteKit defaults).
 - Naming: `camelCase` for functions and variables, `PascalCase` for types and Svelte components, `kebab-case` for file names other than components.
+- Kit config lives in `vite.config.ts`; there is no `svelte.config.js`.
+- There is no `$lib` alias; use relative imports.
+- Node 25 is unsupported (Vitest's engine range), so use the version in `.nvmrc`.
 - UI text is in English only. Don't add an i18n layer.
 - Represent time as UTC ISO-8601 strings or `Date` objects in UTC. Convert to the user's local time zone only when displaying.
 
@@ -88,7 +91,7 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 - Don't add new news sources without checking that the feed works and has reliable timestamps.
 - Follow the Workflow above: no code without an approved plan, and no merge without an independent review.
 
-## Project structure (planned)
+## Project structure
 
 ```
 /
@@ -98,7 +101,7 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   └── plans/                # Implementation plans (approved before coding)
 ├── src/
 │   ├── lib/
-│   │   ├── core/             # Pure logic: cutoff, filtering, timestamps (shared with pipeline)
+│   │   ├── core/             # Pure logic: cutoff, filtering, timestamps (shared with pipeline); tests sit next to it as *.test.ts
 │   │   ├── leagues/          # League config + types (nhl/)
 │   │   └── components/       # Svelte components
 │   └── routes/               # News, article, results, standings, settings
@@ -106,19 +109,25 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   ├── adapters/             # RSS + NHL API fetchers (all network I/O)
 │   └── run.ts                # Entry point: fetch → core → write static/data/
 ├── static/data/              # Generated JSON (gitignored)
-├── tests/                    # Vitest; fixtures of real feed/API responses
 └── .github/workflows/        # Scheduled pipeline + Pages deploy
 ```
 
 ## Setup, run, test
 
-No code yet. Fill this section in with the real commands once the project is scaffolded. Planned:
+Tests are colocated as `*.test.ts` next to the code they cover (the `sv` default). Fixtures of real feed/API responses go next to the tests that use them.
 
 ```
 npm install
 npm run dev                   # local dev server
-npm run pipeline              # fetch data into static/data/
-npm run build                 # static build
-npm test                      # Vitest
-npx vitest run <file> -t "<test name>"   # single test
+npm run build                 # static build into build/
+npm run preview               # serve the static build
+npm run check                 # svelte-check (types)
+npm run lint                  # Prettier check + ESLint
+npm run format                # Prettier write
+npm test                      # Vitest, single run
+npx vitest run src/lib/core/cutoff.test.ts -t "<test name>"   # single test
+BASE_PATH=/offset-sports-news npm run build   # build for the GitHub Pages sub-path
+BASE_PATH=/offset-sports-news npm run preview # preview that build (without BASE_PATH the CSS 404s and the page is blank)
 ```
+
+`npm run pipeline` (fetch data into `static/data/`) arrives with the data pipeline.
