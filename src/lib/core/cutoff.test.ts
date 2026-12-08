@@ -101,32 +101,84 @@ describe('computeCutoffInstant hardening', () => {
 });
 
 describe('computeCutoff', () => {
-	it('reports the next game date when the start comes from it', () => {
-		const result = computeCutoff(d('2026-12-02'), days);
-		expect(result.nextGameDate).toBe('2026-12-03');
-		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), days));
-		expect(result.instant.toISOString()).toBe('2026-12-04T00:00:00.000Z');
-	});
-	it('reports null with no later day', () => {
-		const result = computeCutoff(d('2026-12-03'), days);
-		expect(result.nextGameDate).toBeNull();
-		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-03'), days));
-	});
-	it('reports null with an invalid next start', () => {
-		const bad: GameDay[] = [{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-04 00:00' }];
-		const result = computeCutoff(d('2026-12-02'), bad);
-		expect(result.nextGameDate).toBeNull();
-		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), bad));
-		expect(result.instant.toISOString()).toBe('2026-12-03T12:00:00.000Z');
-	});
-	it('reports null when the plausibility bound fails', () => {
-		const far: GameDay[] = [{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-05T12:00:01Z' }];
-		const result = computeCutoff(d('2026-12-02'), far);
-		expect(result.nextGameDate).toBeNull();
-		expect(result.instant).toEqual(computeCutoffInstant(d('2026-12-02'), far));
-	});
-	it('matches computeCutoffInstant in the normal case', () =>
-		expect(computeCutoff(d('2026-12-01'), days).instant).toEqual(
-			computeCutoffInstant(d('2026-12-01'), days)
-		));
+	const early: GameDay = { gameDate: d('2026-12-02'), firstStartUTC: '2026-12-03T00:30:00Z' };
+	const late: GameDay = { gameDate: d('2026-12-02'), firstStartUTC: '2026-12-03T02:00:00Z' };
+	const bad: GameDay = { gameDate: d('2026-12-02'), firstStartUTC: 'not-a-date' };
+	const at = (
+		date: string,
+		gameDays: readonly GameDay[]
+	): { instant: string; nextGameDate: GameDate | null } => {
+		const result = computeCutoff(d(date), gameDays);
+		return { instant: result.instant.toISOString(), nextGameDate: result.nextGameDate };
+	};
+
+	it.each<[string, string, readonly GameDay[], string, string | null]>([
+		['the next game day', '2026-12-02', days, '2026-12-04T00:00:00.000Z', '2026-12-03'],
+		[
+			'the game day after a gap without games',
+			'2026-12-01',
+			[days[0], { gameDate: d('2026-12-04'), firstStartUTC: '2026-12-05T00:00:00Z' }],
+			'2026-12-05T00:00:00.000Z',
+			'2026-12-04'
+		],
+		[
+			'the next game day when D has no games',
+			'2026-11-30',
+			days,
+			'2026-12-02T00:00:00.000Z',
+			'2026-12-01'
+		],
+		[
+			'one date for duplicate entries (late first)',
+			'2026-12-01',
+			[late, early],
+			'2026-12-03T00:30:00.000Z',
+			'2026-12-02'
+		],
+		[
+			'one date for duplicate entries (early first)',
+			'2026-12-01',
+			[early, late],
+			'2026-12-03T00:30:00.000Z',
+			'2026-12-02'
+		],
+		[
+			'the game date, not the UTC date, for an evening start',
+			'2026-12-01',
+			[{ gameDate: d('2026-12-02'), firstStartUTC: '2026-12-02T19:30:00-05:00' }],
+			'2026-12-03T00:30:00.000Z',
+			'2026-12-02'
+		],
+		[
+			'the next game day when the start is exactly at the plausibility bound',
+			'2026-12-02',
+			[{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-04T12:00:00Z' }],
+			'2026-12-04T12:00:00.000Z',
+			'2026-12-03'
+		],
+		['null with no later day', '2026-12-03', days, '2026-12-04T12:00:00.000Z', null],
+		[
+			'null with an invalid next start',
+			'2026-12-02',
+			[{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-04 00:00' }],
+			'2026-12-03T12:00:00.000Z',
+			null
+		],
+		[
+			'null when any duplicate entry is invalid',
+			'2026-12-01',
+			[early, bad],
+			'2026-12-02T12:00:00.000Z',
+			null
+		],
+		[
+			'null when the plausibility bound fails',
+			'2026-12-02',
+			[{ gameDate: d('2026-12-03'), firstStartUTC: '2026-12-04T12:00:01Z' }],
+			'2026-12-03T12:00:00.000Z',
+			null
+		]
+	])('reports %s', (_name, date, gameDays, instant, nextGameDate) =>
+		expect(at(date, gameDays)).toEqual({ instant, nextGameDate })
+	);
 });

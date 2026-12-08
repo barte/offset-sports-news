@@ -81,32 +81,62 @@ describe('cutoffInstantFor', () => {
 });
 
 describe('cutoffFor', () => {
-	const at = (d: string, s: unknown): ReturnType<typeof cutoffFor> => cutoffFor(d as GameDate, s);
-	it('returns the next game date inside coverage', () => {
-		const result = at('2026-12-01', schedule);
-		expect(result.nextGameDate).toBe('2026-12-02');
-		expect(result.instant).toEqual(cutoffInstantFor('2026-12-01' as GameDate, schedule));
-	});
-	it('returns null for a null schedule', () => {
-		const result = at('2026-12-01', null);
-		expect(result.nextGameDate).toBeNull();
-		expect(result.instant).toEqual(cutoffInstantFor('2026-12-01' as GameDate, null));
-		expect(result.instant.toISOString()).toBe('2026-12-02T12:00:00.000Z');
-	});
-	it('returns null for D outside coverage', () => {
-		const before = at('2026-10-01', schedule);
-		expect(before.nextGameDate).toBeNull();
-		expect(before.instant).toEqual(cutoffInstantFor('2026-10-01' as GameDate, schedule));
-		const after = at('2026-12-10', schedule);
-		expect(after.nextGameDate).toBeNull();
-		expect(after.instant).toEqual(cutoffInstantFor('2026-12-10' as GameDate, schedule));
-		expect(after.instant.toISOString()).toBe('2026-12-11T12:00:00.000Z');
-	});
-	it('returns null for a malformed schedule', () => {
-		const result = at('2026-12-01', { coverage: 1 });
-		expect(result.nextGameDate).toBeNull();
-		expect(result.instant).toEqual(
-			cutoffInstantFor('2026-12-01' as GameDate, { coverage: 1 } as unknown as ScheduleFile)
-		);
-	});
+	const at = (d: string, s: unknown): { instant: string; nextGameDate: GameDate | null } => {
+		const result = cutoffFor(d as GameDate, s);
+		return { instant: result.instant.toISOString(), nextGameDate: result.nextGameDate };
+	};
+	const withGameDays = (gameDays: unknown[]): unknown => ({ ...schedule, gameDays });
+
+	it.each<[string, string, unknown, string, string | null]>([
+		[
+			'the next game date inside coverage',
+			'2026-12-01',
+			schedule,
+			'2026-12-03T00:30:00.000Z',
+			'2026-12-02'
+		],
+		[
+			'the game date after a gap inside coverage',
+			'2026-12-02',
+			withGameDays([
+				...schedule.gameDays,
+				{ gameDate: '2026-12-05', firstStartUTC: '2026-12-06T00:00:00Z' }
+			]),
+			'2026-12-06T00:00:00.000Z',
+			'2026-12-05'
+		],
+		['null for a null schedule', '2026-12-01', null, '2026-12-02T12:00:00.000Z', null],
+		['null for D before coverage', '2026-10-01', schedule, '2026-10-02T12:00:00.000Z', null],
+		['null for D at the coverage end', '2026-12-10', schedule, '2026-12-11T12:00:00.000Z', null],
+		[
+			'null for a game day after the coverage end',
+			'2026-12-09',
+			withGameDays([{ gameDate: '2026-12-12', firstStartUTC: '2026-12-13T00:00:00Z' }]),
+			'2026-12-10T12:00:00.000Z',
+			null
+		],
+		[
+			'null for a game day exactly at the coverage end',
+			'2026-12-09',
+			withGameDays([{ gameDate: '2026-12-10', firstStartUTC: '2026-12-11T00:00:00Z' }]),
+			'2026-12-10T12:00:00.000Z',
+			null
+		],
+		[
+			'null for a malformed schedule',
+			'2026-12-01',
+			{ coverage: 1 },
+			'2026-12-02T12:00:00.000Z',
+			null
+		],
+		[
+			'null when one entry is malformed',
+			'2026-12-01',
+			withGameDays([...schedule.gameDays, null]),
+			'2026-12-02T12:00:00.000Z',
+			null
+		]
+	])('returns %s', (_name, date, s, instant, nextGameDate) =>
+		expect(at(date, s)).toEqual({ instant, nextGameDate })
+	);
 });
