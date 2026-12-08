@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
-import { withCutoff, withoutCutoff, type Settings } from '../core/settings';
+import { withCutoff, withoutCutoff, withSourceEnabled, type Settings } from '../core/settings';
 import { onSettingsChanged, onSettingsRefresh, readSettings, writeSettings } from './storage';
 
 export class SettingsState {
@@ -20,6 +20,11 @@ export class SettingsState {
 
 	clearCutoff(leagueId: string): void {
 		this.current = withoutCutoff(this.current, leagueId);
+		writeSettings(this.#getStorage, this.current);
+	}
+
+	setSourceEnabled(sourceId: string, enabled: boolean): void {
+		this.current = withSourceEnabled(this.current, sourceId, enabled);
 		writeSettings(this.#getStorage, this.current);
 	}
 

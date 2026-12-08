@@ -3,6 +3,7 @@
 	import { todayInTimeZone, type GameDate } from '../../lib/core/game-date';
 	import { getCutoffGameDate } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
+	import { NHL_SOURCES } from '../../lib/news/sources';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
 
 	const settings = getSettingsContext();
@@ -23,7 +24,26 @@
 	<button type="button" onclick={() => settings.clearCutoff(nhl.id)}>Clear cutoff</button>
 </p>
 
+<fieldset>
+	<legend>Sources</legend>
+	{#each NHL_SOURCES as source (source.id)}
+		<label>
+			<input
+				type="checkbox"
+				checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
+				onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
+			/>
+			{source.name} ({source.lang === 'sv' ? 'Swedish' : 'English'})
+		</label>
+	{/each}
+</fieldset>
+
 <style>
+	label {
+		display: block;
+		padding: 0.25rem 0;
+	}
+
 	button {
 		font: inherit;
 		padding: 0.5rem;

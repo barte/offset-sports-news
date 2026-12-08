@@ -102,11 +102,13 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 ├── src/
 │   ├── lib/
 │   │   ├── core/             # Pure logic: cutoff, filtering, timestamps (shared with pipeline); tests sit next to it as *.test.ts
+│   │   ├── news/             # News types, sources, selection
 │   │   ├── leagues/          # League config + types (nhl/)
 │   │   └── components/       # Svelte components
 │   └── routes/               # News, article, results, standings, settings
 ├── pipeline/
 │   ├── adapters/             # RSS + NHL API fetchers (all network I/O)
+│   ├── transform/            # Pure: parse, classify, sanitize, merge
 │   └── run.ts                # Entry point: fetch → core → write static/data/
 ├── static/data/              # Generated JSON (gitignored)
 └── .github/workflows/        # Scheduled pipeline + Pages deploy
@@ -128,6 +130,7 @@ npm test                      # Vitest, single run
 npx vitest run src/lib/core/cutoff.test.ts -t "<test name>"   # single test
 BASE_PATH=/offset-sports-news npm run build   # build for the GitHub Pages sub-path
 BASE_PATH=/offset-sports-news npm run preview # preview that build (without BASE_PATH the CSS 404s and the page is blank)
+npm run pipeline              # fetch data into static/data/
+npm start                     # pipeline, then the dev server (starts even if the fetch fails)
+npm run pipeline -- --previous=<dir-or-url> --out=<dir>   # read previous state from, write to
 ```
-
-`npm run pipeline` (fetch data into `static/data/`) arrives with the data pipeline.
