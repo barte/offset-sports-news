@@ -5,7 +5,8 @@ import {
 	parseSettings,
 	serializeSettings,
 	withCutoff,
-	withoutCutoff
+	withoutCutoff,
+	withSourceEnabled
 } from './settings';
 
 const valid =
@@ -52,4 +53,45 @@ describe('settings', () => {
 	});
 	it('withoutCutoff removes the league entry', () =>
 		expect(withoutCutoff(s, 'nhl')?.leagues.nhl).toBeUndefined());
+});
+
+describe('withSourceEnabled', () => {
+	const SETTINGS_WITH_CUTOFF = s!;
+	it('disables a source', () =>
+		expect(withSourceEnabled(null, 'yahoo', false).disabledSources).toEqual(['yahoo']));
+	it('re-enables a source', () =>
+		expect(
+			withSourceEnabled(withSourceEnabled(null, 'yahoo', false), 'yahoo', true).disabledSources
+		).toEqual([]));
+	it('keeps the list unique and sorted', () =>
+		expect(
+			withSourceEnabled(
+				withSourceEnabled(withSourceEnabled(null, 'yahoo', false), 'cbs', false),
+				'yahoo',
+				false
+			).disabledSources
+		).toEqual(['cbs', 'yahoo']));
+	it('does not touch leagues', () =>
+		expect(withSourceEnabled(SETTINGS_WITH_CUTOFF, 'cbs', false).leagues).toEqual(
+			SETTINGS_WITH_CUTOFF.leagues
+		));
+	it('returns valid settings with no cutoff from null, and round-trips', () => {
+		const result = withSourceEnabled(null, 'cbs', false);
+		expect(result).toEqual({ version: 1, leagues: {}, disabledSources: ['cbs'] });
+		expect(parseSettings(serializeSettings(result))).toEqual(result);
+		expect(Object.keys(result)).toEqual(['version', 'leagues', 'disabledSources']);
+	});
+	it('keeps unknown ids, sorting and deduplicating', () =>
+		expect(
+			withSourceEnabled(
+				{ version: 1, leagues: {}, disabledSources: ['zzz-removed', 'cbs', 'cbs'] },
+				'yahoo',
+				false
+			).disabledSources
+		).toEqual(['cbs', 'yahoo', 'zzz-removed']));
+	it('does not mutate its input', () => {
+		const input = { version: 1 as const, leagues: {}, disabledSources: ['cbs'] };
+		withSourceEnabled(input, 'yahoo', false);
+		expect(input.disabledSources).toEqual(['cbs']);
+	});
 });

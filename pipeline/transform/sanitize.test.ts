@@ -1,0 +1,76 @@
+import { describe, expect, it } from 'vitest';
+import { sanitizeArticleHtml, toPlainText, toSummary } from './sanitize';
+
+describe('sanitizeArticleHtml', () => {
+	it('strips scripts, iframes, handlers and javascript: links', () => {
+		const out = sanitizeArticleHtml(
+			'<p onclick="x()">Hi<script>alert(1)</script></p><iframe src="https://e.com"></iframe>' +
+				'<img src="https://e.com/a.jpg" onerror="x()"><a href="javascript:alert(1)">bad</a><a href="https://e.com/ok">ok</a>'
+		);
+		expect(out).not.toMatch(/script|iframe|onclick|onerror|javascript:/i);
+		expect(out).toContain('<p>Hi</p>');
+		expect(out).toMatch(/<img src="https:\/\/e\.com\/a\.jpg" referrerpolicy="no-referrer" ?\/?>/);
+		const link = out.match(/<a [^>]*>ok<\/a>/)![0];
+		['href="https://e.com/ok"', 'rel="noopener noreferrer nofollow"', 'target="_blank"'].forEach(
+			(attr) => expect(link).toContain(attr)
+		);
+	});
+	it('sets referrerpolicy="no-referrer" on kept images, overwriting a feed value', () => {
+		const plain = sanitizeArticleHtml('<img src="https://e.com/a.jpg">');
+		expect(plain).toContain('referrerpolicy="no-referrer"');
+		const forced = sanitizeArticleHtml(
+			'<img src="https://e.com/a.jpg" referrerpolicy="unsafe-url" alt="x">'
+		);
+		expect(forced).toContain('referrerpolicy="no-referrer"');
+		expect(forced).not.toContain('unsafe-url');
+	});
+	it('is idempotent', () => {
+		const once = sanitizeArticleHtml(
+			'<p>Hi</p><img src="https://e.com/a.jpg" alt="x"><a href="https://e.com/ok">ok</a>'
+		);
+		expect(sanitizeArticleHtml(once)).toBe(once);
+	});
+	it('drops http (non-https) images', () =>
+		expect(sanitizeArticleHtml('<img src="http://e.com/a.jpg">')).toBe(''));
+	it('drops relative and protocol-relative images', () => {
+		expect(sanitizeArticleHtml('<img src="/a.jpg">')).toBe('');
+		expect(sanitizeArticleHtml('<img src="//e.com/a.jpg">')).toBe('');
+	});
+	it('keeps text of links without an absolute https href, without attributes', () => {
+		expect(sanitizeArticleHtml('<a href="/x">t</a>')).toBe('<a>t</a>');
+		expect(sanitizeArticleHtml('<a href="//e.com/x" target="_self">t</a>')).toBe('<a>t</a>');
+	});
+	it('overwrites feed-supplied rel and target', () => {
+		const out = sanitizeArticleHtml('<a href="https://e.com" rel="x" target="_top">t</a>');
+		expect(out).toContain('rel="noopener noreferrer nofollow"');
+		expect(out).toContain('target="_blank"');
+		expect(out).not.toContain('_top');
+	});
+	it('unwraps divs and spans but keeps their text', () =>
+		expect(sanitizeArticleHtml('<div><span>t</span></div>')).toBe('t'));
+});
+
+describe('toPlainText', () => {
+	it('decodes entities', () =>
+		expect(toPlainText('Oilers&#8217; win &amp; more')).toBe('Oilers’ win & more'));
+	it('decodes hex and named entities, leaves unknown ones', () => {
+		expect(toPlainText('a&#x2019;b &mdash; c&nbsp;d &foo; &hellip;')).toBe('a’b — c d &foo; …');
+	});
+	it('drops script contents', () => {
+		const out = toPlainText('<p>a</p><script>x</script>b');
+		expect(out).not.toContain('x');
+		expect(out).toMatch(/^a ?b$/);
+	});
+	it('does not double-decode', () => expect(toPlainText('&amp;lt;')).toBe('&lt;'));
+});
+
+describe('toSummary', () => {
+	it('strips tags, collapses whitespace and truncates on a word with an ellipsis', () => {
+		expect(toSummary('<p>One  two</p>\n<p>three</p>')).toBe('One two three');
+		expect(toSummary('aaaa bbbb cccc', 9)).toBe('aaaa…');
+	});
+	it('never exceeds maxChars and does not truncate short text', () => {
+		expect(toSummary('abcdefghij', 5)).toBe('abcd…');
+		expect(toSummary('aaaa bbbb', 9)).toBe('aaaa bbbb');
+	});
+});

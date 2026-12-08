@@ -8,9 +8,22 @@ export interface GameDay {
 
 export const FALLBACK_HOUR_UTC = 12;
 
+/** The cutoff instant only; see computeCutoff. */
+export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
+	return computeCutoff(cutoffGameDate, gameDays).instant;
+}
+
+export interface Cutoff {
+	instant: Date;
+	/** The game date whose first start set the instant; null whenever the D+1 fallback was used. */
+	nextGameDate: GameDate | null;
+}
+
 /**
- * Cutoff instant for "watched through game date D": the first game start of
- * the next game date after D. Content is visible only strictly before it.
+ * Cutoff for "watched through game date D": the instant is the first game
+ * start of the next game date after D, and nextGameDate is that date (null
+ * whenever the D+1 fallback was used). Content is visible only strictly
+ * before the instant.
  *
  * Caller contract: pass every known game date after D (dates without games are
  * simply absent). Only entries for the earliest later game date are used. If
@@ -29,7 +42,7 @@ export const FALLBACK_HOUR_UTC = 12;
  *
  * An invalid cutoffGameDate throws a RangeError (fails closed).
  */
-export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
+export function computeCutoff(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Cutoff {
 	let nextDate: GameDate | undefined;
 	for (const day of gameDays) {
 		if (day.gameDate > cutoffGameDate && (nextDate === undefined || day.gameDate < nextDate)) {
@@ -50,10 +63,12 @@ export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonl
 		}
 		if (allValid && earliest !== undefined) {
 			const bound = fallbackInstant(nextDate, 1);
-			if (earliest.getTime() <= bound.getTime()) return earliest;
+			if (earliest.getTime() <= bound.getTime()) {
+				return { instant: earliest, nextGameDate: nextDate };
+			}
 		}
 	}
-	return fallbackInstant(cutoffGameDate, 1);
+	return { instant: fallbackInstant(cutoffGameDate, 1), nextGameDate: null };
 }
 
 function fallbackInstant(date: GameDate, days: number): Date {
