@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { Cutoff } from '../core/cutoff';
-import { stepForwardTarget } from '../core/games';
+import { canStepForward, stepForwardTarget } from '../core/games';
 import { todayInTimeZone, type GameDate } from '../core/game-date';
 import { cutoffFor } from '../core/schedule-cutoff';
 import { getCutoffGameDate } from '../core/settings';
@@ -12,38 +12,52 @@ import type { SettingsState } from './settings-state.svelte';
 /** The cutoff for one league, derived from settings and the schedule, shared by all pages. */
 export class CutoffState {
 	readonly today: GameDate;
-	schedule = $state<ScheduleFile | null>(null);
-	scheduleDone = $state(false);
+	readonly cutoff: GameDate | null;
+	readonly result: Cutoff | null;
+	readonly stepTarget: GameDate | null;
+
+	#schedule = $state<ScheduleFile | null>(null);
+	#scheduleDone = $state(false);
+	#lastStepAt: number | null = null;
 
 	readonly #settings: SettingsState;
 	readonly #league: LeagueConfig;
+	readonly #now: () => number;
 
-	cutoff: GameDate | null;
-	result: Cutoff | null;
-	stepTarget: GameDate | null;
-
-	constructor(settings: SettingsState, league: LeagueConfig) {
+	constructor(settings: SettingsState, league: LeagueConfig, now: () => number) {
 		this.#settings = settings;
 		this.#league = league;
+		this.#now = now;
 		// Read once at construction, like the pages did before.
 		// eslint-disable-next-line svelte/prefer-svelte-reactivity
 		this.today = todayInTimeZone(new Date(), league.timeZone);
 		const today = this.today;
 		this.cutoff = $derived(getCutoffGameDate(settings.current, league.id, today));
 		// cutoffFor validates the schedule and falls back conservatively when it is null.
-		this.result = $derived(this.cutoff === null ? null : cutoffFor(this.cutoff, this.schedule));
+		this.result = $derived(this.cutoff === null ? null : cutoffFor(this.cutoff, this.#schedule));
 		// Only once the schedule is known: the fallback instant never offers a step.
-		this.stepTarget = $derived(this.scheduleDone ? stepForwardTarget(this.result, today) : null);
+		this.stepTarget = $derived(this.#scheduleDone ? stepForwardTarget(this.result, today) : null);
+	}
+
+	get schedule(): ScheduleFile | null {
+		return this.#schedule;
+	}
+
+	get scheduleDone(): boolean {
+		return this.#scheduleDone;
 	}
 
 	async loadSchedule(): Promise<void> {
-		const file = await fetchJson<ScheduleFile>(dataUrl('nhl/schedule.json'));
-		this.schedule = file;
-		this.scheduleDone = true;
+		const file = await fetchJson<ScheduleFile>(dataUrl(`${this.#league.id}/schedule.json`));
+		this.#schedule = file;
+		this.#scheduleDone = true;
 	}
 
+	/** Moves the cutoff one game day, at most once per cooldown so a double click cannot skip a day. */
 	stepForward(): void {
-		if (this.stepTarget === null) return;
+		const now = this.#now();
+		if (this.stepTarget === null || !canStepForward(this.#lastStepAt, now)) return;
+		this.#lastStepAt = now;
 		this.#settings.setCutoff(this.#league.id, this.stepTarget);
 	}
 }

@@ -5,6 +5,8 @@ import { parseInstant } from './instant';
 
 export const DATA_WINDOW_DAYS = 30;
 export const UPCOMING_DAYS = 7;
+/** Minimum time between two step-forward actions, so a double click cannot skip a game day. */
+export const STEP_COOLDOWN_MS = 1000;
 
 export type ResultOutcome =
 	| { kind: 'final'; awayScore: number; homeScore: number; end: GameEnd }
@@ -129,4 +131,10 @@ export function stepForwardTarget(cutoff: Cutoff | null, today: GameDate): GameD
 
 export function isOlderThanWindow(cutoff: GameDate, today: GameDate): boolean {
 	return cutoff < addDays(today, -DATA_WINDOW_DAYS);
+}
+
+/** True when a step forward is allowed: no earlier step, or the cooldown has passed. */
+export function canStepForward(lastStepAtMs: number | null, nowMs: number): boolean {
+	if (lastStepAtMs === null) return true;
+	return nowMs - lastStepAtMs >= STEP_COOLDOWN_MS;
 }

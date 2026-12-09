@@ -4,6 +4,12 @@
 	import { getCutoffContext } from '../settings/cutoff-state.svelte';
 
 	const cutoffState = getCutoffContext();
+
+	// Ignore repeated clicks (double click, held Enter): one click moves one game day.
+	function onStep(event: MouseEvent): void {
+		if (event.detail > 1) return;
+		cutoffState.stepForward();
+	}
 </script>
 
 {#if cutoffState.cutoff !== null}
@@ -13,7 +19,7 @@
 			<a href={resolve('/settings')}>Change</a>
 		</span>
 		{#if cutoffState.stepTarget !== null}
-			<button type="button" onclick={() => cutoffState.stepForward()}>
+			<button type="button" onclick={onStep}>
 				I've watched {formatGameDate(cutoffState.stepTarget)} →
 			</button>
 		{/if}

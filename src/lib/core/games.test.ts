@@ -3,6 +3,8 @@ import type { Game, GamesFile, DateIndex } from '../leagues/types';
 import type { GameDate } from './game-date';
 import {
 	DATA_WINDOW_DAYS,
+	STEP_COOLDOWN_MS,
+	canStepForward,
 	UPCOMING_DAYS,
 	isOlderThanWindow,
 	pickResultsDate,
@@ -205,4 +207,14 @@ describe('isOlderThanWindow', () => {
 		expect(DATA_WINDOW_DAYS).toBe(30);
 		expect(UPCOMING_DAYS).toBe(7);
 	});
+});
+
+describe('canStepForward', () => {
+	it('allows the first step', () => expect(canStepForward(null, 5000)).toBe(true));
+	it('blocks a step within the cooldown', () =>
+		expect(canStepForward(1000, 1000 + STEP_COOLDOWN_MS - 1)).toBe(false));
+	it('allows a step once the cooldown has passed', () =>
+		expect(canStepForward(1000, 1000 + STEP_COOLDOWN_MS)).toBe(true));
+	it('blocks a step when the clock went backwards', () =>
+		expect(canStepForward(5000, 4000)).toBe(false));
 });

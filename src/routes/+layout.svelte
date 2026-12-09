@@ -12,7 +12,7 @@
 	const settings = new SettingsState(() => window.localStorage);
 	setSettingsContext(settings);
 
-	const cutoffState = new CutoffState(settings, nhl);
+	const cutoffState = new CutoffState(settings, nhl, () => Date.now());
 	setCutoffContext(cutoffState);
 
 	$effect(() => settings.connect(window));
