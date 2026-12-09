@@ -1,20 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import type { GameDate } from '../../src/lib/core/game-date';
-import { buildGameDays, scheduleWeekStarts } from './schedule';
+import { buildGameDays } from './schedule';
 
 const week = (days: { date: string; games: { startTimeUTC: string }[] }[]) => ({ gameWeek: days });
-
-describe('scheduleWeekStarts', () => {
-	it('covers back and ahead in 7-day steps', () =>
-		expect(scheduleWeekStarts('2026-12-03' as GameDate, 30, 7)).toEqual([
-			'2026-11-03',
-			'2026-11-10',
-			'2026-11-17',
-			'2026-11-24',
-			'2026-12-01',
-			'2026-12-08'
-		]));
-});
 
 describe('buildGameDays', () => {
 	it('takes the earliest start per date and skips dates without games', () =>

@@ -1,0 +1,215 @@
+import type { GameDay } from '../src/lib/core/cutoff';
+import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
+import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
+import {
+	parseDateIndex,
+	parseGamesFile,
+	parseStandingsSnapshot
+} from '../src/lib/leagues/validate';
+import type { LeagueAdapter } from './adapters/league';
+import type { PipelineDeps } from './pipeline';
+import { isFresh, isStandingsFinal } from './transform/freshness';
+
+/** A reused schedule or games set older than this is dropped. */
+export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
+const DAYS_BACK = 30;
+const DAYS_AHEAD = 7;
+
+type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
+
+function tryParse(text: string): unknown {
+	try {
+		return JSON.parse(text) as unknown;
+	} catch {
+		return undefined;
+	}
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+	return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Game days of a previous schedule.json, or null unless every entry is well-formed. */
+function parseGameDays(value: unknown): GameDay[] | null {
+	if (!isRecord(value) || !Array.isArray(value.gameDays)) return null;
+	const days: GameDay[] = [];
+	for (const entry of value.gameDays as unknown[]) {
+		if (
+			!isRecord(entry) ||
+			!isGameDate(entry.gameDate) ||
+			typeof entry.firstStartUTC !== 'string'
+		) {
+			return null;
+		}
+		days.push({ gameDate: entry.gameDate, firstStartUTC: entry.firstStartUTC });
+	}
+	return days;
+}
+
+function groupByDate(games: readonly Game[]): Map<GameDate, Game[]> {
+	const byDate = new Map<GameDate, Game[]>();
+	for (const game of games) {
+		const list = byDate.get(game.gameDate);
+		if (list === undefined) byDate.set(game.gameDate, [game]);
+		else list.push(game);
+	}
+	return byDate;
+}
+
+function inRange(date: GameDate, from: GameDate, to: GameDate): boolean {
+	return date >= from && date <= to;
+}
+
+interface ScheduleResult {
+	/** Game days to use for standings finality, or null when unknown. */
+	gameDays: GameDay[] | null;
+	games: Game[] | null;
+}
+
+async function writeSchedule(
+	adapter: LeagueAdapter,
+	deps: LeagueDeps,
+	files: Map<string, string>,
+	from: GameDate,
+	to: GameDate,
+	now: Date
+): Promise<ScheduleResult> {
+	const prefix = adapter.league.id;
+	const path = `${prefix}/schedule.json`;
+	const schedule = await adapter.fetchSchedule(from, to);
+	if (schedule !== null) {
+		const file: ScheduleFile = {
+			generatedAt: now.toISOString(),
+			coverage: { from, to },
+			gameDays: schedule.gameDays
+		};
+		files.set(path, JSON.stringify(file));
+		return { gameDays: schedule.gameDays, games: schedule.games };
+	}
+	const text = await deps.readPrevious(path);
+	if (text === null) {
+		deps.log('schedule: no previous schedule, omitting schedule.json');
+		return { gameDays: null, games: null };
+	}
+	const previous = tryParse(text);
+	if (!isRecord(previous) || !isFresh(previous.generatedAt, now, MAX_REUSE_AGE_MS)) {
+		deps.log('schedule: previous schedule.json is older than 24 hours, omitting it');
+		return { gameDays: null, games: null };
+	}
+	deps.log('schedule: keeping the previous schedule.json');
+	files.set(path, text);
+	return { gameDays: parseGameDays(previous), games: null };
+}
+
+async function writeGames(
+	adapter: LeagueAdapter,
+	deps: LeagueDeps,
+	files: Map<string, string>,
+	games: readonly Game[] | null,
+	from: GameDate,
+	to: GameDate,
+	now: Date
+): Promise<void> {
+	const prefix = `${adapter.league.id}/games`;
+	if (games !== null) {
+		const byDate = groupByDate(games);
+		const dates = [...byDate.keys()].filter((d) => inRange(d, from, to)).sort();
+		for (const date of dates) {
+			const file: GamesFile = { gameDate: date, games: byDate.get(date)! };
+			files.set(`${prefix}/${date}.json`, JSON.stringify(file));
+		}
+		if (dates.length > 0) {
+			const index: DateIndex = { generatedAt: now.toISOString(), dates };
+			files.set(`${prefix}/index.json`, JSON.stringify(index));
+		}
+		return;
+	}
+	const indexText = await deps.readPrevious(`${prefix}/index.json`);
+	if (indexText === null) return;
+	const index = parseDateIndex(tryParse(indexText));
+	if (index === null || !isFresh(index.generatedAt, now, MAX_REUSE_AGE_MS)) {
+		deps.log('games: previous games data is missing, invalid or older than 24 hours, omitting it');
+		return;
+	}
+	const kept: GameDate[] = [];
+	for (const date of index.dates) {
+		if (!inRange(date, from, to)) continue;
+		const text = await deps.readPrevious(`${prefix}/${date}.json`);
+		if (text === null || parseGamesFile(tryParse(text), date) === null) {
+			deps.log(`games: previous file for ${date} is missing or invalid, dropping it`);
+			continue;
+		}
+		files.set(`${prefix}/${date}.json`, text);
+		kept.push(date);
+	}
+	if (kept.length > 0) {
+		// Keep the old generatedAt so reuse cannot extend the 24-hour window.
+		const reused: DateIndex = { generatedAt: index.generatedAt, dates: kept };
+		files.set(`${prefix}/index.json`, JSON.stringify(reused));
+	}
+}
+
+async function writeStandings(
+	adapter: LeagueAdapter,
+	deps: LeagueDeps,
+	files: Map<string, string>,
+	gameDays: readonly GameDay[] | null,
+	today: GameDate,
+	now: Date
+): Promise<void> {
+	const prefix = `${adapter.league.id}/standings`;
+	const previousText = new Map<GameDate, string>();
+	const indexText = await deps.readPrevious(`${prefix}/index.json`);
+	const index = indexText === null ? null : parseDateIndex(tryParse(indexText));
+	if (index !== null) {
+		for (const date of index.dates) {
+			const text = await deps.readPrevious(`${prefix}/${date}.json`);
+			if (text !== null && parseStandingsSnapshot(tryParse(text), date) !== null) {
+				previousText.set(date, text);
+			} else deps.log(`standings: previous file for ${date} is missing or invalid, ignoring it`);
+		}
+	}
+	const kept: GameDate[] = [];
+	let fetched = 0;
+	for (let date = addDays(today, -DAYS_BACK); date <= today; date = addDays(date, 1)) {
+		const previous = previousText.get(date);
+		if (previous !== undefined && isStandingsFinal(date, gameDays, now)) {
+			files.set(`${prefix}/${date}.json`, previous);
+			kept.push(date);
+			continue;
+		}
+		fetched++;
+		const snapshot = await adapter.fetchStandings(date);
+		if (snapshot !== null) {
+			files.set(`${prefix}/${date}.json`, JSON.stringify(snapshot));
+			kept.push(date);
+		} else if (previous !== undefined) {
+			files.set(`${prefix}/${date}.json`, previous);
+			kept.push(date);
+		}
+	}
+	deps.log(`standings: fetched ${fetched} dates, kept ${kept.length}`);
+	if (kept.length > 0) {
+		const out: DateIndex = { generatedAt: now.toISOString(), dates: kept };
+		files.set(`${prefix}/index.json`, JSON.stringify(out));
+	}
+}
+
+/**
+ * Schedule, games and standings files for one league, keyed by path relative
+ * to the data root. Read errors from deps.readPrevious propagate on purpose.
+ */
+export async function buildLeagueFiles(
+	adapter: LeagueAdapter,
+	deps: LeagueDeps,
+	now: Date
+): Promise<Map<string, string>> {
+	const files = new Map<string, string>();
+	const today = todayInTimeZone(now, adapter.league.timeZone);
+	const from = addDays(today, -DAYS_BACK);
+	const to = addDays(today, DAYS_AHEAD);
+	const { gameDays, games } = await writeSchedule(adapter, deps, files, from, to, now);
+	await writeGames(adapter, deps, files, games, from, to, now);
+	await writeStandings(adapter, deps, files, gameDays, today, now);
+	return files;
+}

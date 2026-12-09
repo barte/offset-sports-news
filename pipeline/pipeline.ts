@@ -1,13 +1,11 @@
-import { todayInTimeZone, type GameDate, addDays } from '../src/lib/core/game-date';
-import { nhl } from '../src/lib/leagues/nhl';
 import { NHL_SOURCES } from '../src/lib/news/sources';
-import type { ScheduleFile } from '../src/lib/leagues/types';
 import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
+import { createNhlAdapter } from './adapters/nhl';
+import { buildLeagueFiles } from './league-data';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';
 import { sanitizeArticleHtml } from './transform/sanitize';
-import { buildGameDays, scheduleWeekStarts } from './transform/schedule';
 import { toArticle } from './transform/to-article';
 
 export interface PipelineDeps {
@@ -23,10 +21,6 @@ export interface PipelineOutput {
 }
 
 const WINDOW_DAYS = 30;
-const DAYS_BACK = 30;
-const DAYS_AHEAD = 7;
-const SCHEDULE_URL = 'https://api-web.nhle.com/v1/schedule/';
-const SCHEDULE_PATH = 'nhl/schedule.json';
 const INDEX_PATH = 'nhl/news/index.json';
 
 function tryParse(text: string): unknown {
@@ -121,55 +115,9 @@ function toArticles(deps: PipelineDeps, feeds: readonly FetchedFeed[], nowIso: s
 	return articles;
 }
 
-/** Returns the schedule file text, or null on any failure (logged). */
-async function buildSchedule(
-	deps: PipelineDeps,
-	today: GameDate,
-	nowIso: string
-): Promise<string | null> {
-	const from = addDays(today, -DAYS_BACK);
-	const to = addDays(today, DAYS_AHEAD);
-	const responses: unknown[] = [];
-	for (const start of scheduleWeekStarts(today, DAYS_BACK, DAYS_AHEAD)) {
-		let text: string;
-		try {
-			text = await deps.fetchText(`${SCHEDULE_URL}${start}`);
-		} catch (error) {
-			deps.log(`schedule: week ${start} fetch failed (${errorMessage(error)})`);
-			return null;
-		}
-		const json = tryParse(text);
-		if (json === undefined) {
-			deps.log(`schedule: week ${start} is not valid JSON`);
-			return null;
-		}
-		responses.push(json);
-	}
-	const gameDays = buildGameDays(responses);
-	if (gameDays === null) {
-		deps.log('schedule: malformed or empty response');
-		return null;
-	}
-	const present = new Set<string>();
-	for (const response of responses) {
-		for (const day of (response as { gameWeek: { date: string }[] }).gameWeek) {
-			present.add(day.date);
-		}
-	}
-	for (let d = from; d <= to; d = addDays(d, 1)) {
-		if (!present.has(d)) {
-			deps.log(`schedule: gap check failed, ${d} is missing`);
-			return null;
-		}
-	}
-	const file: ScheduleFile = { generatedAt: nowIso, coverage: { from, to }, gameDays };
-	return JSON.stringify(file);
-}
-
 export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	const now = deps.now();
 	const nowIso = now.toISOString();
-	const today = todayInTimeZone(now, nhl.timeZone);
 	const files = new Map<string, string>();
 
 	const previous = await readPreviousArticles(deps);
@@ -182,14 +130,8 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));
 	files.set(INDEX_PATH, JSON.stringify({ generatedAt: nowIso, days }));
 
-	const schedule = await buildSchedule(deps, today, nowIso);
-	if (schedule !== null) files.set(SCHEDULE_PATH, schedule);
-	else {
-		const prev = await deps.readPrevious(SCHEDULE_PATH);
-		if (prev !== null) {
-			deps.log('schedule: keeping the previous schedule.json');
-			files.set(SCHEDULE_PATH, prev);
-		} else deps.log('schedule: no previous schedule, omitting schedule.json');
+	for (const [path, text] of await buildLeagueFiles(createNhlAdapter(deps), deps, now)) {
+		files.set(path, text);
 	}
 	return { files };
 }
