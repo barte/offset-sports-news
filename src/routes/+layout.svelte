@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import favicon from '#lib/assets/favicon.svg';
+	import CutoffBanner from '../lib/components/CutoffBanner.svelte';
+	import { nhl } from '../lib/leagues/nhl';
+	import { CutoffState, setCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { SettingsState, setSettingsContext } from '../lib/settings/settings-state.svelte';
 	import type { LayoutProps } from './$types';
 
@@ -9,7 +12,13 @@
 	const settings = new SettingsState(() => window.localStorage);
 	setSettingsContext(settings);
 
+	const cutoffState = new CutoffState(settings, nhl);
+	setCutoffContext(cutoffState);
+
 	$effect(() => settings.connect(window));
+	$effect(() => {
+		void cutoffState.loadSchedule();
+	});
 </script>
 
 <svelte:head>
@@ -20,9 +29,13 @@
 	<strong>Offset Sports News</strong>
 	<nav>
 		<a href={resolve('/')}>News</a>
+		<a href={resolve('/results')}>Results</a>
+		<a href={resolve('/standings')}>Standings</a>
 		<a href={resolve('/settings')}>Settings</a>
 	</nav>
 </header>
+
+<CutoffBanner />
 
 <main>
 	{@render children()}
