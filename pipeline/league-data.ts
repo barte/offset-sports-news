@@ -1,5 +1,5 @@
 import type { GameDay } from '../src/lib/core/cutoff';
-import { DATA_WINDOW_DAYS } from '../src/lib/core/games';
+import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
 import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
 import {
@@ -15,7 +15,10 @@ import { isFresh, isStandingsFinal } from './transform/freshness';
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
 const DAYS_BACK = DATA_WINDOW_DAYS;
-const DAYS_AHEAD = 7;
+/** Upcoming correctness depends on this being at least UPCOMING_DAYS. */
+const DAYS_AHEAD = UPCOMING_DAYS;
+/** Stop fetching standings for the rest of a run after this many failures in a row. */
+const MAX_CONSECUTIVE_FAILURES = 3;
 
 type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
 
@@ -184,6 +187,8 @@ async function writeStandings(
 	}
 	const kept: GameDate[] = [];
 	let fetched = 0;
+	let failures = 0;
+	let gaveUp = false;
 	for (let date = from; date <= today; date = addDays(date, 1)) {
 		const previous = previousText.get(date);
 		if (previous !== undefined && isStandingsFinal(date, gameDays, previous.fetchedAt)) {
@@ -191,8 +196,17 @@ async function writeStandings(
 			kept.push(date);
 			continue;
 		}
-		fetched++;
-		const snapshot = await adapter.fetchStandings(date);
+		const snapshot = gaveUp ? null : await adapter.fetchStandings(date);
+		if (!gaveUp) {
+			fetched++;
+			failures = snapshot === null ? failures + 1 : 0;
+			if (failures >= MAX_CONSECUTIVE_FAILURES) {
+				gaveUp = true;
+				deps.log(
+					`standings: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
+				);
+			}
+		}
 		if (snapshot !== null) {
 			// fetchedAt lets a later run tell whether this was taken after the day's games ended.
 			files.set(

@@ -263,6 +263,21 @@ describe('buildLeagueFiles', () => {
 		expect(adapter.standingsCalls).toHaveLength(31);
 	});
 
+	it('stops fetching standings after 3 consecutive failures and keeps previous snapshots', async () => {
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
+		const prev = standingsPrevious(['2026-11-10', '2026-12-02']);
+		const deps = fakeDeps(prev);
+		const files = await buildLeagueFiles(adapter, deps, NOW);
+		expect(adapter.standingsCalls).toEqual(['2026-11-03', '2026-11-04', '2026-11-05']);
+		expect(files.get('nhl/standings/2026-11-10.json')).toBe(prev['nhl/standings/2026-11-10.json']);
+		expect(files.get('nhl/standings/2026-12-02.json')).toBe(prev['nhl/standings/2026-12-02.json']);
+		const index = JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex;
+		expect(index.dates).toEqual(['2026-11-10', '2026-12-02']);
+		expect(
+			deps.logged.filter((m) => m.includes('3 consecutive fetch failures, skipping remaining'))
+		).toHaveLength(1);
+	});
+
 	it('keeps the previous snapshot when a re-fetch fails', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
 		const prev = standingsPrevious(['2026-12-02']);
