@@ -1,0 +1,196 @@
+import { describe, expect, it } from 'vitest';
+import type { GameDate } from '../../src/lib/core/game-date';
+import { NHL_TEAM_COUNT } from '../transform/nhl-standings';
+import { createNhlAdapter } from './nhl';
+
+const FROM = '2026-12-01' as GameDate;
+const TO = '2026-12-14' as GameDate;
+const SCHED = 'https://api-web.nhle.com/v1/schedule/';
+const STAND = 'https://api-web.nhle.com/v1/standings/';
+
+function game(id: number, start: string, overrides: Record<string, unknown> = {}): unknown {
+	return {
+		id,
+		gameType: 2,
+		gameState: 'OFF',
+		gameScheduleState: 'OK',
+		startTimeUTC: start,
+		awayTeam: {
+			abbrev: 'COL',
+			placeName: { default: 'Colorado' },
+			commonName: { default: 'Avalanche' },
+			score: 2
+		},
+		homeTeam: {
+			abbrev: 'NYI',
+			placeName: { default: 'New York' },
+			commonName: { default: 'Islanders' },
+			score: 1
+		},
+		gameOutcome: { lastPeriodType: 'REG' },
+		...overrides
+	};
+}
+
+/** A week of 7 days from `start`; games only on the first day. */
+function week(start: string, games: unknown[]): string {
+	const base = Date.parse(`${start}T00:00:00Z`);
+	const gameWeek = Array.from({ length: 7 }, (_, i) => ({
+		date: new Date(base + i * 86_400_000).toISOString().slice(0, 10),
+		games: i === 0 ? games : []
+	}));
+	return JSON.stringify({ gameWeek });
+}
+
+function setup(responses: Record<string, string | Error>): {
+	adapter: ReturnType<typeof createNhlAdapter>;
+	logs: string[];
+	urls: string[];
+} {
+	const logs: string[] = [];
+	const urls: string[] = [];
+	const adapter = createNhlAdapter({
+		fetchText(url) {
+			urls.push(url);
+			const r = responses[url];
+			if (r === undefined) return Promise.reject(new Error('404'));
+			if (r instanceof Error) return Promise.reject(r);
+			return Promise.resolve(r);
+		},
+		log: (m) => logs.push(m)
+	});
+	return { adapter, logs, urls };
+}
+
+const okWeeks = (): Record<string, string> => ({
+	[`${SCHED}2026-12-01`]: week('2026-12-01', [game(1, '2026-12-02T00:00:00Z')]),
+	[`${SCHED}2026-12-08`]: week('2026-12-08', [game(2, '2026-12-09T00:00:00Z')])
+});
+
+function standingsJson(date: string): string {
+	return JSON.stringify({
+		standings: Array.from({ length: NHL_TEAM_COUNT }, (_, i) => ({
+			date,
+			conferenceAbbrev: 'W',
+			conferenceName: 'Western',
+			divisionAbbrev: 'C',
+			divisionName: 'Central',
+			divisionSequence: 1,
+			conferenceSequence: 2,
+			wildcardSequence: 0,
+			teamAbbrev: { default: `T${i}` },
+			teamName: { default: `Team ${i}` },
+			gamesPlayed: 30,
+			wins: 20,
+			losses: 5,
+			otLosses: 5,
+			points: 45,
+			pointPctg: 0.75,
+			regulationWins: 17,
+			goalDifferential: 22,
+			l10Wins: 7,
+			l10Losses: 2,
+			l10OtLosses: 1,
+			streakCode: 'W',
+			streakCount: 3
+		}))
+	});
+}
+
+describe('createNhlAdapter.fetchSchedule', () => {
+	it('returns gameDays and games for a complete range, fetching 7-day week starts', async () => {
+		const { adapter, urls } = setup(okWeeks());
+		const result = await adapter.fetchSchedule(FROM, TO);
+		expect(urls).toEqual([`${SCHED}2026-12-01`, `${SCHED}2026-12-08`]);
+		expect(result!.gameDays.map((d) => d.gameDate)).toEqual(['2026-12-01', '2026-12-08']);
+		expect(result!.games!.map((g) => g.id)).toEqual([1, 2]);
+	});
+
+	it('returns null when a week fetch throws', async () => {
+		const { adapter, logs } = setup({
+			...okWeeks(),
+			[`${SCHED}2026-12-08`]: new Error('boom')
+		});
+		expect(await adapter.fetchSchedule(FROM, TO)).toBeNull();
+		expect(logs).toEqual(['schedule: week 2026-12-08 fetch failed (boom)']);
+	});
+
+	it('returns null on invalid JSON', async () => {
+		const { adapter, logs } = setup({ ...okWeeks(), [`${SCHED}2026-12-01`]: '<html>' });
+		expect(await adapter.fetchSchedule(FROM, TO)).toBeNull();
+		expect(logs).toEqual(['schedule: week 2026-12-01 is not valid JSON']);
+	});
+
+	it('returns null on a malformed response', async () => {
+		const { adapter, logs } = setup({ ...okWeeks(), [`${SCHED}2026-12-01`]: '{"gameWeek":[]}' });
+		expect(await adapter.fetchSchedule(FROM, TO)).toBeNull();
+		expect(logs).toEqual(['schedule: malformed or empty response']);
+	});
+
+	it('returns null when a date in range is missing (gap check)', async () => {
+		const { adapter, logs } = setup({
+			[`${SCHED}2026-12-01`]: week('2026-12-01', []),
+			[`${SCHED}2026-12-08`]: JSON.stringify({
+				gameWeek: [{ date: '2026-12-08', games: [game(2, '2026-12-09T00:00:00Z')] }]
+			})
+		});
+		expect(await adapter.fetchSchedule(FROM, TO)).toBeNull();
+		expect(logs).toEqual(['schedule: gap check failed, 2026-12-09 is missing']);
+	});
+
+	it('returns gameDays with games null when a game is malformed but startTimeUTC is valid', async () => {
+		const bad = game(3, '2026-12-02T01:00:00Z', { awayTeam: { abbrev: 'COL', score: 2 } });
+		const { adapter, logs } = setup({
+			...okWeeks(),
+			[`${SCHED}2026-12-01`]: week('2026-12-01', [game(1, '2026-12-02T00:00:00Z'), bad])
+		});
+		const result = await adapter.fetchSchedule(FROM, TO);
+		expect(result!.gameDays).toHaveLength(2);
+		expect(result!.games).toBeNull();
+		expect(logs).toHaveLength(1);
+	});
+});
+
+describe('createNhlAdapter.fetchStandings', () => {
+	it('returns a snapshot for the requested date', async () => {
+		const { adapter, urls } = setup({ [`${STAND}2026-12-07`]: standingsJson('2026-12-07') });
+		const snap = await adapter.fetchStandings('2026-12-07' as GameDate);
+		expect(urls).toEqual([`${STAND}2026-12-07`]);
+		expect(snap!.date).toBe('2026-12-07');
+		expect(snap!.rows).toHaveLength(NHL_TEAM_COUNT);
+	});
+
+	it('returns null on a fetch error', async () => {
+		const { adapter, logs } = setup({ [`${STAND}2026-12-07`]: new Error('boom') });
+		expect(await adapter.fetchStandings('2026-12-07' as GameDate)).toBeNull();
+		expect(logs).toEqual(['standings: 2026-12-07 fetch failed (boom)']);
+	});
+
+	it('returns null for invalid JSON', async () => {
+		const { adapter } = setup({ [`${STAND}2026-12-07`]: 'nope' });
+		expect(await adapter.fetchStandings('2026-12-07' as GameDate)).toBeNull();
+	});
+
+	it('returns null for an empty standings list', async () => {
+		const { adapter } = setup({ [`${STAND}2026-12-07`]: '{"standings":[]}' });
+		expect(await adapter.fetchStandings('2026-12-07' as GameDate)).toBeNull();
+	});
+
+	it('returns null when the rows carry another date', async () => {
+		const { adapter } = setup({ [`${STAND}2026-12-07`]: standingsJson('2026-12-08') });
+		expect(await adapter.fetchStandings('2026-12-07' as GameDate)).toBeNull();
+	});
+});
+
+describe('createNhlAdapter never rejects', () => {
+	it('resolves to null when fetchText throws synchronously', async () => {
+		const adapter = createNhlAdapter({
+			fetchText: () => {
+				throw new Error('sync');
+			},
+			log: () => {}
+		});
+		await expect(adapter.fetchSchedule(FROM, TO)).resolves.toBeNull();
+		await expect(adapter.fetchStandings(FROM)).resolves.toBeNull();
+	});
+});
