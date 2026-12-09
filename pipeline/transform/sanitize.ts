@@ -4,6 +4,8 @@ const HTTPS = /^https:\/\//i;
 const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'iframe', 'noscript'];
 
 export function sanitizeArticleHtml(html: string): string {
+	// Per call: one image counter per open link, so an <a> holding an <img> at any depth is detected.
+	const imagesInOpenLinks: number[] = [];
 	return sanitizeHtml(html, {
 		allowedTags: [
 			'p',
@@ -35,11 +37,12 @@ export function sanitizeArticleHtml(html: string): string {
 		allowProtocolRelative: false,
 		nonTextTags: NON_TEXT_TAGS,
 		transformTags: {
-			img: (tagName, attribs): sanitizeHtml.Tag => ({
-				tagName,
-				attribs: { ...attribs, referrerpolicy: 'no-referrer' }
-			}),
+			img: (tagName, attribs): sanitizeHtml.Tag => {
+				if (imagesInOpenLinks.length > 0) imagesInOpenLinks[imagesInOpenLinks.length - 1]++;
+				return { tagName, attribs: { ...attribs, referrerpolicy: 'no-referrer' } };
+			},
 			a: (tagName, attribs): sanitizeHtml.Tag => {
+				imagesInOpenLinks.push(0);
 				const plain: sanitizeHtml.Attributes = {};
 				const href = attribs.href?.trim() ?? '';
 				if (!HTTPS.test(href)) return { tagName, attribs: plain };
@@ -49,10 +52,11 @@ export function sanitizeArticleHtml(html: string): string {
 				};
 			}
 		},
-		exclusiveFilter: (frame) =>
+		exclusiveFilter: (frame) => {
 			// A link wrapping an image is a related-article card: drop it with its text.
-			(frame.tag === 'a' && frame.mediaChildren.includes('img')) ||
-			(frame.tag === 'img' && !HTTPS.test(frame.attribs.src?.trim() ?? ''))
+			if (frame.tag === 'a') return (imagesInOpenLinks.pop() ?? 0) > 0;
+			return frame.tag === 'img' && !HTTPS.test(frame.attribs.src?.trim() ?? '');
+		}
 	});
 }
 

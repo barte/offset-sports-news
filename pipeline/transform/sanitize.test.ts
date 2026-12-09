@@ -51,6 +51,40 @@ describe('sanitizeArticleHtml', () => {
 			'<p>Body.</p><a href="https://example.com/other"><img src="https://img.example.com/a.jpg" alt="Other headline"/><span>Other headline</span><span>Teaser</span></a><p>More.</p>';
 		expect(sanitizeArticleHtml(html)).toBe('<p>Body.</p><p>More.</p>');
 	});
+	it.each([
+		[
+			'span wrapper',
+			'<a href="https://e.com/o"><span><img src="https://i.com/a.jpg"/></span>Txt</a>'
+		],
+		[
+			'strong wrapper',
+			'<a href="https://e.com/o"><strong><img src="https://i.com/a.jpg"/></strong>Txt</a>'
+		],
+		[
+			'strong and em wrappers',
+			'<a href="https://e.com/o"><strong><em><img src="https://i.com/a.jpg"/></em></strong>Txt</a>'
+		],
+		[
+			'picture',
+			'<a href="https://e.com/o"><picture><source srcset="x"/><img src="https://i.com/a.jpg"/></picture>Txt</a>'
+		]
+	])('drops a card with a nested image (%s), idempotently', (_name, card) => {
+		const out = sanitizeArticleHtml(`<p>Body.</p>${card}<p>More.</p>`);
+		expect(out).toBe('<p>Body.</p><p>More.</p>');
+		expect(sanitizeArticleHtml(out)).toBe(out);
+	});
+	it('keeps a text link after a card and does not leak the count into it', () =>
+		expect(
+			sanitizeArticleHtml(
+				'<a href="https://e.com/o"><img src="https://i.com/a.jpg"/>T</a><a href="https://e.com/x">x</a>'
+			)
+		).toContain('>x</a>'));
+	it('drops a linked image inside a figure, image and link', () =>
+		expect(
+			sanitizeArticleHtml(
+				'<figure><a href="https://e.com/o"><img src="https://i.com/a.jpg"/></a></figure>'
+			)
+		).toBe('<figure></figure>'));
 	it('keeps an article image inside a figure', () => {
 		const out = sanitizeArticleHtml(
 			'<figure><img src="https://img.example.com/a.jpg" alt="x" /></figure>'
