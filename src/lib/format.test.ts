@@ -1,6 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from './core/game-date';
-import { cutoffWindowText, formatArticleTime, formatGameDate } from './format';
+import {
+	cutoffWindowText,
+	formatArticleTime,
+	formatGameDate,
+	formatPointPct,
+	formatSigned
+} from './format';
 
 describe('formatGameDate', () => {
 	it('formats a game date for display', () => {
@@ -40,5 +46,33 @@ describe('cutoffWindowText', () => {
 		).toBe(
 			"The schedule after Mon, Dec 7, 2026 isn't known yet, so you'll see news up to the morning after it (North American time)."
 		);
+	});
+});
+
+describe('formatPointPct', () => {
+	it('drops the leading zero below 1', () => {
+		expect(formatPointPct(0.6724)).toBe('.672');
+		expect(formatPointPct(0.5)).toBe('.500');
+		expect(formatPointPct(0)).toBe('.000');
+	});
+	it('keeps 1.000', () => {
+		expect(formatPointPct(1)).toBe('1.000');
+	});
+	it('returns an empty string for non-finite input', () => {
+		expect(formatPointPct(NaN)).toBe('');
+		expect(formatPointPct(Infinity)).toBe('');
+	});
+});
+
+describe('formatSigned', () => {
+	it('adds a plus sign to positive numbers only', () => {
+		expect(formatSigned(14)).toBe('+14');
+		expect(formatSigned(-3)).toBe('-3');
+		expect(formatSigned(0)).toBe('0');
+		expect(formatSigned(-0)).toBe('0');
+	});
+	it('returns an empty string for non-finite input', () => {
+		expect(formatSigned(NaN)).toBe('');
+		expect(formatSigned(-Infinity)).toBe('');
 	});
 });

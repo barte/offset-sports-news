@@ -28,6 +28,19 @@ export function formatGameDate(date: GameDate): string {
 	return formatter.format(new Date(`${date}T00:00:00Z`));
 }
 
+/** Formats a point percentage such as 0.6724 as ".672" (1 as "1.000"); '' if not finite. */
+export function formatPointPct(value: number): string {
+	if (!Number.isFinite(value)) return '';
+	const text = value.toFixed(3);
+	return text.startsWith('0.') ? text.slice(1) : text;
+}
+
+/** Formats an integer with an explicit plus sign when positive, e.g. 14 as "+14"; '' if not finite. */
+export function formatSigned(value: number): string {
+	if (!Number.isFinite(value)) return '';
+	return value > 0 ? `+${value}` : String(value);
+}
+
 /** Explains the news window for a cutoff game date, in game days only (no local clock times). */
 export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): string {
 	return cutoff.nextGameDate === null
