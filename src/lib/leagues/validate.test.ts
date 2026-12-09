@@ -73,6 +73,10 @@ describe('parseGamesFile', () => {
 		expect(parseGamesFile({ gameDate: D, games: [g] }, D)).not.toBeNull();
 	});
 
+	it('rejects a file with duplicate game ids', () => {
+		expect(parseGamesFile({ gameDate: D, games: [finalGame(), finalGame()] }, D)).toBeNull();
+	});
+
 	it('rejects malformed games and non-objects', () => {
 		expect(parseGamesFile({ gameDate: D, games: [finalGame({ home: {} })] }, D)).toBeNull();
 		expect(

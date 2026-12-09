@@ -95,8 +95,10 @@ export function parseGamesFile(value: unknown, expectedDate: GameDate): GamesFil
 		return null;
 	}
 	const games = value.games as unknown[];
+	const ids = new Set<number>();
 	for (const game of games) {
-		if (!isGame(game) || game.gameDate !== expectedDate) return null;
+		if (!isGame(game) || game.gameDate !== expectedDate || ids.has(game.id)) return null;
+		ids.add(game.id);
 	}
 	return { gameDate: expectedDate, games: games as Game[] };
 }

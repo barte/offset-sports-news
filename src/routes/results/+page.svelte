@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ResultsList from '../../lib/components/ResultsList.svelte';
+	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import UpcomingList from '../../lib/components/UpcomingList.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
@@ -100,13 +101,19 @@
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />
 {:else if tooOld}
-	<p>Your game day is older than the 30 days of data this site keeps.</p>
+	<OldCutoffNotice />
 {:else if ready === null}
 	<p>Loading results…</p>
 {:else if ready.index === null}
 	<p>Results aren't available right now.</p>
 {:else if dates.length === 0}
 	<p>No results up to your game day yet.</p>
+	<h2>Upcoming</h2>
+	{#if ready.upcomingOk}
+		<UpcomingList days={upcoming} />
+	{:else}
+		<p>Upcoming games aren't available right now.</p>
+	{/if}
 {:else}
 	{#if chosen !== null}
 		<h2>Results · {formatGameDate(chosen)}</h2>

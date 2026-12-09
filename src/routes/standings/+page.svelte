@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import StandingsTable from '../../lib/components/StandingsTable.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
@@ -53,7 +54,7 @@
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />
 {:else if tooOld}
-	<p>Your game day is older than the 30 days of data this site keeps.</p>
+	<OldCutoffNotice />
 {:else if ready === null}
 	<p>Loading standings…</p>
 {:else if view === null}

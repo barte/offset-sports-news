@@ -1,6 +1,8 @@
 <script lang="ts">
 	import NewsList from '../lib/components/NewsList.svelte';
+	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
+	import { isOlderThanWindow } from '../lib/core/games';
 	import { cutoffWindowText } from '../lib/format';
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
@@ -17,6 +19,9 @@
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
 	let requestCounter = 0;
 
+	const tooOld = $derived(
+		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
+	);
 	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
 	const windowText = $derived(
 		cutoffState.cutoff === null || cutoffState.result === null
@@ -34,7 +39,7 @@
 
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
-		if (instantMs === null || !cutoffState.scheduleDone) return;
+		if (instantMs === null || tooOld || !cutoffState.scheduleDone) return;
 		const token = ++requestCounter;
 		status = 'loading';
 		void loadNews(token, new Date(instantMs));
@@ -60,6 +65,8 @@
 
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />
+{:else if tooOld}
+	<OldCutoffNotice />
 {:else if !cutoffState.scheduleDone || status === 'loading'}
 	<p>Loading news…</p>
 {:else if status === 'unavailable'}
