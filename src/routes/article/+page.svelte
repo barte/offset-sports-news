@@ -11,7 +11,8 @@
 	import { fetchJson } from '../../lib/news/load';
 	import { findReadableArticle } from '../../lib/news/select';
 	import { NHL_SOURCES } from '../../lib/news/sources';
-	import type { Article, ScheduleFile } from '../../lib/news/types';
+	import type { ScheduleFile } from '../../lib/leagues/types';
+	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
 

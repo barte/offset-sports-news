@@ -1,7 +1,8 @@
 import { todayInTimeZone, type GameDate, addDays } from '../src/lib/core/game-date';
 import { nhl } from '../src/lib/leagues/nhl';
 import { NHL_SOURCES } from '../src/lib/news/sources';
-import type { Article, NewsSource, ScheduleFile } from '../src/lib/news/types';
+import type { ScheduleFile } from '../src/lib/leagues/types';
+import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';

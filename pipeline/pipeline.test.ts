@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
-import type { Article, NewsIndex, ScheduleFile } from '../src/lib/news/types';
+import type { ScheduleFile } from '../src/lib/leagues/types';
+import type { Article, NewsIndex } from '../src/lib/news/types';
 import { runPipeline, type PipelineDeps } from './pipeline';
 
 vi.mock('./transform/to-article', async (importOriginal) => {

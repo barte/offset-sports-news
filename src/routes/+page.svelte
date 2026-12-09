@@ -10,7 +10,8 @@
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
-	import type { Article, ScheduleFile } from '../lib/news/types';
+	import type { ScheduleFile } from '../lib/leagues/types';
+	import type { Article } from '../lib/news/types';
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
 	import { getSettingsContext } from '../lib/settings/settings-state.svelte';
 

@@ -1,6 +1,3 @@
-import type { GameDate } from '../core/game-date';
-import type { GameDay } from '../core/cutoff';
-
 export type NhlRule =
 	| { kind: 'all' }
 	| { kind: 'allExceptCategory'; categories: string[] }
@@ -33,10 +30,4 @@ export interface Article {
 export interface NewsIndex {
 	generatedAt: string;
 	days: string[];
-}
-
-export interface ScheduleFile {
-	generatedAt: string;
-	coverage: { from: GameDate; to: GameDate };
-	gameDays: GameDay[];
 }
