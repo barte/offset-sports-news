@@ -49,7 +49,10 @@ export function sanitizeArticleHtml(html: string): string {
 				};
 			}
 		},
-		exclusiveFilter: (frame) => frame.tag === 'img' && !HTTPS.test(frame.attribs.src?.trim() ?? '')
+		exclusiveFilter: (frame) =>
+			// A link wrapping an image is a related-article card: drop it with its text.
+			(frame.tag === 'a' && frame.mediaChildren.includes('img')) ||
+			(frame.tag === 'img' && !HTTPS.test(frame.attribs.src?.trim() ?? ''))
 	});
 }
 

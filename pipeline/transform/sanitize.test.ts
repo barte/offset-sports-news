@@ -46,6 +46,22 @@ describe('sanitizeArticleHtml', () => {
 		expect(out).toContain('target="_blank"');
 		expect(out).not.toContain('_top');
 	});
+	it('drops a link that wraps an image, with all its text (related-article card)', () => {
+		const html =
+			'<p>Body.</p><a href="https://example.com/other"><img src="https://img.example.com/a.jpg" alt="Other headline"/><span>Other headline</span><span>Teaser</span></a><p>More.</p>';
+		expect(sanitizeArticleHtml(html)).toBe('<p>Body.</p><p>More.</p>');
+	});
+	it('keeps an article image inside a figure', () => {
+		const out = sanitizeArticleHtml(
+			'<figure><img src="https://img.example.com/a.jpg" alt="x" /></figure>'
+		);
+		expect(out).toContain('<figure><img src="https://img.example.com/a.jpg"');
+		expect(out).toContain('referrerpolicy="no-referrer"');
+	});
+	it('keeps a text-only link', () =>
+		expect(sanitizeArticleHtml('<p><a href="https://example.com/x">x</a></p>')).toContain(
+			'>x</a>'
+		));
 	it('unwraps divs and spans but keeps their text', () =>
 		expect(sanitizeArticleHtml('<div><span>t</span></div>')).toBe('t'));
 });
