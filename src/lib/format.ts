@@ -23,6 +23,17 @@ export function formatArticleTime(iso: string, timeZone?: string): string {
 	}).format(date);
 }
 
+/** Formats an ISO instant as a local clock time such as "7:00 PM"; '' if unparseable. */
+export function formatGameTime(iso: string, timeZone?: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	return new Intl.DateTimeFormat('en-US', {
+		hour: 'numeric',
+		minute: '2-digit',
+		timeZone
+	}).format(date);
+}
+
 /** Formats a game date such as 2026-12-02 as "Wed, Dec 2, 2026". */
 export function formatGameDate(date: GameDate): string {
 	return formatter.format(new Date(`${date}T00:00:00Z`));

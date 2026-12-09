@@ -4,6 +4,7 @@ import {
 	cutoffWindowText,
 	formatArticleTime,
 	formatGameDate,
+	formatGameTime,
 	formatPointPct,
 	formatSigned
 } from './format';
@@ -74,5 +75,16 @@ describe('formatSigned', () => {
 	it('returns an empty string for non-finite input', () => {
 		expect(formatSigned(NaN)).toBe('');
 		expect(formatSigned(-Infinity)).toBe('');
+	});
+});
+
+describe('formatGameTime', () => {
+	it('formats a start time in a given zone', () => {
+		expect(formatGameTime('2026-12-02T00:00:00Z', 'America/New_York').replace(/\s/g, ' ')).toBe(
+			'7:00 PM'
+		);
+	});
+	it('returns an empty string for an unparseable ISO string', () => {
+		expect(formatGameTime('not a date', 'UTC')).toBe('');
 	});
 });
