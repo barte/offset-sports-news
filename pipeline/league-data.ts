@@ -1,4 +1,5 @@
 import type { GameDay } from '../src/lib/core/cutoff';
+import { DATA_WINDOW_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
 import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
 import {
@@ -13,7 +14,7 @@ import { isFresh, isStandingsFinal } from './transform/freshness';
 
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
-const DAYS_BACK = 30;
+const DAYS_BACK = DATA_WINDOW_DAYS;
 const DAYS_AHEAD = 7;
 
 type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
