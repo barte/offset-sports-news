@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from './core/game-date';
-import { formatArticleTime, formatGameDate } from './format';
+import { cutoffWindowText, formatArticleTime, formatGameDate } from './format';
 
 describe('formatGameDate', () => {
 	it('formats a game date for display', () => {
@@ -16,5 +16,29 @@ describe('formatArticleTime', () => {
 	});
 	it('returns an empty string for an unparseable ISO string', () => {
 		expect(formatArticleTime('not a date', 'UTC')).toBe('');
+	});
+});
+
+describe('cutoffWindowText', () => {
+	it('names the next game day when it is known', () => {
+		expect(
+			cutoffWindowText('2026-12-07' as GameDate, {
+				instant: new Date('2026-12-09T00:00:00Z'),
+				nextGameDate: '2026-12-08' as GameDate
+			})
+		).toBe(
+			"Game dates follow North American time. You'll see news from before the games of Tue, Dec 8, 2026 start."
+		);
+	});
+
+	it('explains the fallback without clock times', () => {
+		expect(
+			cutoffWindowText('2026-12-07' as GameDate, {
+				instant: new Date('2026-12-08T12:00:00Z'),
+				nextGameDate: null
+			})
+		).toBe(
+			"The schedule after Mon, Dec 7, 2026 isn't known yet, so you'll see news up to the morning after it (North American time)."
+		);
 	});
 });

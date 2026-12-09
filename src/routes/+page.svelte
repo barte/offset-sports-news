@@ -5,7 +5,7 @@
 	import { todayInTimeZone, type GameDate } from '../lib/core/game-date';
 	import { cutoffFor } from '../lib/core/schedule-cutoff';
 	import { getCutoffGameDate } from '../lib/core/settings';
-	import { formatGameDate } from '../lib/format';
+	import { cutoffWindowText, formatGameDate } from '../lib/format';
 	import { nhl } from '../lib/leagues/nhl';
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
@@ -28,12 +28,9 @@
 	// cutoffFor validates the schedule and falls back conservatively when it is null.
 	const cutoffResult = $derived(cutoff === null ? null : cutoffFor(cutoff, schedule));
 	const cutoffInstant = $derived(cutoffResult === null ? null : cutoffResult.instant);
-	const windowText = $derived.by(() => {
-		if (cutoffResult === null) return '';
-		return cutoffResult.nextGameDate === null
-			? "Game dates follow North American time. You'll see news published before the next game day starts."
-			: `Game dates follow North American time. You'll see news published before the games of ${formatGameDate(cutoffResult.nextGameDate)} start.`;
-	});
+	const windowText = $derived(
+		cutoff === null || cutoffResult === null ? '' : cutoffWindowText(cutoff, cutoffResult)
+	);
 	const instantMs = $derived(cutoffInstant === null ? null : cutoffInstant.getTime());
 
 	// Always filtered from the current settings, never once at load time.

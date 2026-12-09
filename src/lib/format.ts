@@ -1,3 +1,4 @@
+import type { Cutoff } from './core/cutoff';
 import type { GameDate } from './core/game-date';
 
 const formatter = new Intl.DateTimeFormat('en-US', {
@@ -25,4 +26,11 @@ export function formatArticleTime(iso: string, timeZone?: string): string {
 /** Formats a game date such as 2026-12-02 as "Wed, Dec 2, 2026". */
 export function formatGameDate(date: GameDate): string {
 	return formatter.format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Explains the news window for a cutoff game date, in game days only (no local clock times). */
+export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): string {
+	return cutoff.nextGameDate === null
+		? `The schedule after ${formatGameDate(cutoffGameDate)} isn't known yet, so you'll see news up to the morning after it (North American time).`
+		: `Game dates follow North American time. You'll see news from before the games of ${formatGameDate(cutoff.nextGameDate)} start.`;
 }

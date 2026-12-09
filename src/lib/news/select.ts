@@ -1,5 +1,6 @@
 import { effectiveTimestamp } from '../core/article-time';
 import { isVisible } from '../core/cutoff';
+import { parseInstant } from '../core/instant';
 import type { Article, NewsIndex } from './types';
 import { isArticle, isDayKey } from './validate';
 
@@ -25,7 +26,8 @@ function articleVisible(article: Article, cutoffInstant: Date): boolean {
 }
 
 /**
- * Visible articles, newest effective timestamp first, ties by id ascending.
+ * Visible articles (effective timestamp strictly before the cutoff), sorted by the shown publish
+ * time, newest first, ties by id ascending. An unparseable publish time sorts by the effective timestamp.
  * Elements failing isArticle are skipped; a repeated id keeps its first occurrence.
  */
 export function selectVisibleArticles(
@@ -42,7 +44,8 @@ export function selectVisibleArticles(
 		if (disabledSources.includes(candidate.sourceId)) continue;
 		const timestamp = effectiveTimestamp(candidate);
 		if (!isVisible(timestamp, cutoffInstant) || timestamp === null) continue;
-		entries.push({ article: candidate, time: timestamp.getTime() });
+		const published = parseInstant(candidate.published);
+		entries.push({ article: candidate, time: (published ?? timestamp).getTime() });
 	}
 	entries.sort((a, b) =>
 		b.time !== a.time
