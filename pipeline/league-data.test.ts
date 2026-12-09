@@ -122,14 +122,21 @@ function gamesPrevious(generatedAt: string): Record<string, string> {
 	};
 }
 
-function standingsPrevious(dates: string[]): Record<string, string> {
+function standingsPrevious(
+	dates: string[],
+	fetchedAt: string | null = '2026-12-03T09:00:00.000Z'
+): Record<string, string> {
 	const out: Record<string, string> = {
 		'nhl/standings/index.json': JSON.stringify({
 			generatedAt: '2026-12-03T09:00:00.000Z',
 			dates
 		})
 	};
-	for (const date of dates) out[`nhl/standings/${date}.json`] = JSON.stringify(snapshot(date));
+	for (const date of dates) {
+		out[`nhl/standings/${date}.json`] = JSON.stringify(
+			fetchedAt === null ? snapshot(date) : { ...snapshot(date), fetchedAt }
+		);
+	}
 	return out;
 }
 
@@ -298,5 +305,84 @@ describe('buildLeagueFiles', () => {
 		await expect(
 			buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), deps, NOW)
 		).rejects.toThrow('network down');
+	});
+	it('stamps fetchedAt = now into each written standings file', async () => {
+		const files = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		const file = JSON.parse(files.get('nhl/standings/2026-12-02.json')!) as Record<string, unknown>;
+		expect(file.fetchedAt).toBe(NOW.toISOString());
+		expect(file.date).toBe('2026-12-02');
+	});
+
+	it('re-fetches a snapshot fetched before the next game day started, even though now is after', async () => {
+		// The next game day (12-03) starts at 08:00 UTC, before the 10:00 run.
+		const days: GameDay[] = [
+			{ gameDate: D('2026-12-02'), firstStartUTC: '2026-12-02T18:00:00Z' },
+			{ gameDate: D('2026-12-03'), firstStartUTC: '2026-12-03T08:00:00Z' }
+		];
+		const midGame = standingsPrevious(['2026-12-02'], '2026-12-03T07:00:00.000Z');
+		const adapter2 = fakeAdapter({ schedule: { gameDays: days, games: [] } });
+		await buildLeagueFiles(adapter2, fakeDeps(midGame), NOW);
+		expect(adapter2.standingsCalls).toContain('2026-12-02');
+		const after = standingsPrevious(['2026-12-02'], '2026-12-03T08:30:00.000Z');
+		const adapter3 = fakeAdapter({ schedule: { gameDays: days, games: [] } });
+		await buildLeagueFiles(adapter3, fakeDeps(after), NOW);
+		expect(adapter3.standingsCalls).not.toContain('2026-12-02');
+	});
+
+	it('re-fetches a previous snapshot without a valid fetchedAt', async () => {
+		for (const stamp of [null, 'garbage']) {
+			const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
+			await buildLeagueFiles(adapter, fakeDeps(standingsPrevious(['2026-11-10'], stamp)), NOW);
+			expect(adapter.standingsCalls).toContain('2026-11-10');
+		}
+	});
+
+	it('keeps the original fetchedAt on a fallback snapshot', async () => {
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
+		const prev = standingsPrevious(['2026-12-02'], '2026-12-02T20:00:00.000Z');
+		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const file = JSON.parse(files.get('nhl/standings/2026-12-02.json')!) as Record<string, unknown>;
+		expect(file.fetchedAt).toBe('2026-12-02T20:00:00.000Z');
+	});
+
+	it('does not read previous standings files outside the window', async () => {
+		const prev = standingsPrevious(['2026-11-02', '2026-12-03']);
+		const deps = fakeDeps(prev);
+		const read = deps.readPrevious;
+		const paths: string[] = [];
+		deps.readPrevious = (path) => {
+			paths.push(path);
+			return read(path);
+		};
+		await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), deps, NOW);
+		expect(paths).not.toContain('nhl/standings/2026-11-02.json');
+	});
+
+	it('reuses fresh previous games when the schedule is fetched but games are null', async () => {
+		const generatedAt = '2026-12-02T12:00:00.000Z';
+		const files = await buildLeagueFiles(
+			fakeAdapter({ schedule: { gameDays: GAME_DAYS, games: null } }),
+			fakeDeps(gamesPrevious(generatedAt)),
+			NOW
+		);
+		expect(files.has('nhl/schedule.json')).toBe(true);
+		expect(files.has('nhl/games/2026-12-01.json')).toBe(true);
+	});
+
+	it('omits games when the schedule is omitted, even if the games index is fresh', async () => {
+		const files = await buildLeagueFiles(
+			fakeAdapter({ schedule: null }),
+			fakeDeps(gamesPrevious('2026-12-03T09:00:00.000Z')),
+			NOW
+		);
+		expect(files.has('nhl/schedule.json')).toBe(false);
+		expect(files.has('nhl/games/index.json')).toBe(false);
+		expect(files.has('nhl/games/2026-12-01.json')).toBe(false);
+	});
+
+	it('logs a distinct message for an unparseable previous schedule', async () => {
+		const deps = fakeDeps({ 'nhl/schedule.json': 'garbage' });
+		await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
+		expect(deps.logged).toContain('schedule: previous schedule.json is invalid, omitting it');
 	});
 });

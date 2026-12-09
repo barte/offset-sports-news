@@ -25,11 +25,23 @@ describe('isStandingsFinal', () => {
 		{ gameDate: D('2026-12-02'), firstStartUTC: '2026-12-02T18:00:00Z' },
 		{ gameDate: D('2026-12-03'), firstStartUTC: '2026-12-03T23:00:00Z' }
 	];
-	it('false until the next game day has started, false without a schedule', () => {
-		expect(isStandingsFinal(D('2026-12-01'), gameDays, NOW)).toBe(true);
-		expect(isStandingsFinal(D('2026-12-02'), gameDays, NOW)).toBe(false);
-		expect(isStandingsFinal(D('2026-12-03'), gameDays, NOW)).toBe(false);
-		expect(isStandingsFinal(D('2026-12-01'), null, NOW)).toBe(false);
-		expect(isStandingsFinal(D('2026-12-03'), [], NOW)).toBe(false);
+	const after = new Date('2026-12-03T10:00:00Z');
+	it('false unless the next game day had started when it was fetched', () => {
+		expect(isStandingsFinal(D('2026-12-01'), gameDays, after)).toBe(true);
+		expect(isStandingsFinal(D('2026-12-02'), gameDays, after)).toBe(false);
+		expect(isStandingsFinal(D('2026-12-03'), gameDays, after)).toBe(false);
+		expect(isStandingsFinal(D('2026-12-02'), gameDays, new Date('2026-12-03T23:00:00Z'))).toBe(
+			true
+		);
+	});
+	it('false for a snapshot fetched before the next game day started', () => {
+		expect(isStandingsFinal(D('2026-12-01'), gameDays, new Date('2026-12-02T17:59:59Z'))).toBe(
+			false
+		);
+	});
+	it('false without a schedule or without a fetchedAt', () => {
+		expect(isStandingsFinal(D('2026-12-01'), null, after)).toBe(false);
+		expect(isStandingsFinal(D('2026-12-01'), gameDays, null)).toBe(false);
+		expect(isStandingsFinal(D('2026-12-03'), [], after)).toBe(false);
 	});
 });

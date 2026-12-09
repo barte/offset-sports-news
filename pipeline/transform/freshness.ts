@@ -13,14 +13,15 @@ export function isFresh(generatedAt: unknown, now: Date, maxAgeMs: number): bool
 
 /**
  * True only when the next game date after `date` is known and its first game
- * has already started, so the standings for `date` can no longer change.
+ * had already started when the snapshot was fetched (`fetchedAt`), so the
+ * snapshot cannot have been taken mid-day. Null fetchedAt is never final.
  */
 export function isStandingsFinal(
 	date: GameDate,
 	gameDays: readonly GameDay[] | null,
-	now: Date
+	fetchedAt: Date | null
 ): boolean {
-	if (gameDays === null) return false;
+	if (gameDays === null || fetchedAt === null) return false;
 	const cutoff = computeCutoff(date, gameDays);
-	return cutoff.nextGameDate !== null && cutoff.instant.getTime() <= now.getTime();
+	return cutoff.nextGameDate !== null && cutoff.instant.getTime() <= fetchedAt.getTime();
 }

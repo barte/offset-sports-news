@@ -8,6 +8,7 @@ import {
 } from '../src/lib/leagues/validate';
 import type { LeagueAdapter } from './adapters/league';
 import type { PipelineDeps } from './pipeline';
+import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
 
 /** A reused schedule or games set older than this is dropped. */
@@ -61,6 +62,8 @@ function inRange(date: GameDate, from: GameDate, to: GameDate): boolean {
 }
 
 interface ScheduleResult {
+	/** True when a schedule.json is written this run (new or reused). */
+	written: boolean;
 	/** Game days to use for standings finality, or null when unknown. */
 	gameDays: GameDay[] | null;
 	games: Game[] | null;
@@ -84,21 +87,25 @@ async function writeSchedule(
 			gameDays: schedule.gameDays
 		};
 		files.set(path, JSON.stringify(file));
-		return { gameDays: schedule.gameDays, games: schedule.games };
+		return { written: true, gameDays: schedule.gameDays, games: schedule.games };
 	}
 	const text = await deps.readPrevious(path);
 	if (text === null) {
 		deps.log('schedule: no previous schedule, omitting schedule.json');
-		return { gameDays: null, games: null };
+		return { written: false, gameDays: null, games: null };
 	}
 	const previous = tryParse(text);
-	if (!isRecord(previous) || !isFresh(previous.generatedAt, now, MAX_REUSE_AGE_MS)) {
+	if (!isRecord(previous)) {
+		deps.log('schedule: previous schedule.json is invalid, omitting it');
+		return { written: false, gameDays: null, games: null };
+	}
+	if (!isFresh(previous.generatedAt, now, MAX_REUSE_AGE_MS)) {
 		deps.log('schedule: previous schedule.json is older than 24 hours, omitting it');
-		return { gameDays: null, games: null };
+		return { written: false, gameDays: null, games: null };
 	}
 	deps.log('schedule: keeping the previous schedule.json');
 	files.set(path, text);
-	return { gameDays: parseGameDays(previous), games: null };
+	return { written: true, gameDays: parseGameDays(previous), games: null };
 }
 
 async function writeGames(
@@ -158,33 +165,43 @@ async function writeStandings(
 	now: Date
 ): Promise<void> {
 	const prefix = `${adapter.league.id}/standings`;
-	const previousText = new Map<GameDate, string>();
+	const from = addDays(today, -DAYS_BACK);
+	const previousText = new Map<GameDate, { text: string; fetchedAt: Date | null }>();
 	const indexText = await deps.readPrevious(`${prefix}/index.json`);
 	const index = indexText === null ? null : parseDateIndex(tryParse(indexText));
 	if (index !== null) {
 		for (const date of index.dates) {
+			if (!inRange(date, from, today)) continue;
 			const text = await deps.readPrevious(`${prefix}/${date}.json`);
-			if (text !== null && parseStandingsSnapshot(tryParse(text), date) !== null) {
-				previousText.set(date, text);
+			const raw = text === null ? undefined : tryParse(text);
+			if (text !== null && parseStandingsSnapshot(raw, date) !== null) {
+				const stamp = isRecord(raw) ? raw.fetchedAt : undefined;
+				const fetchedAt = typeof stamp === 'string' ? parseInstant(stamp) : null;
+				previousText.set(date, { text, fetchedAt });
 			} else deps.log(`standings: previous file for ${date} is missing or invalid, ignoring it`);
 		}
 	}
 	const kept: GameDate[] = [];
 	let fetched = 0;
-	for (let date = addDays(today, -DAYS_BACK); date <= today; date = addDays(date, 1)) {
+	for (let date = from; date <= today; date = addDays(date, 1)) {
 		const previous = previousText.get(date);
-		if (previous !== undefined && isStandingsFinal(date, gameDays, now)) {
-			files.set(`${prefix}/${date}.json`, previous);
+		if (previous !== undefined && isStandingsFinal(date, gameDays, previous.fetchedAt)) {
+			files.set(`${prefix}/${date}.json`, previous.text);
 			kept.push(date);
 			continue;
 		}
 		fetched++;
 		const snapshot = await adapter.fetchStandings(date);
 		if (snapshot !== null) {
-			files.set(`${prefix}/${date}.json`, JSON.stringify(snapshot));
+			// fetchedAt lets a later run tell whether this was taken after the day's games ended.
+			files.set(
+				`${prefix}/${date}.json`,
+				JSON.stringify({ ...snapshot, fetchedAt: now.toISOString() })
+			);
 			kept.push(date);
 		} else if (previous !== undefined) {
-			files.set(`${prefix}/${date}.json`, previous);
+			// Keep the original fetchedAt: a failed re-fetch must not make an old snapshot look final.
+			files.set(`${prefix}/${date}.json`, previous.text);
 			kept.push(date);
 		}
 	}
@@ -208,8 +225,9 @@ export async function buildLeagueFiles(
 	const today = todayInTimeZone(now, adapter.league.timeZone);
 	const from = addDays(today, -DAYS_BACK);
 	const to = addDays(today, DAYS_AHEAD);
-	const { gameDays, games } = await writeSchedule(adapter, deps, files, from, to, now);
-	await writeGames(adapter, deps, files, games, from, to, now);
+	const { written, gameDays, games } = await writeSchedule(adapter, deps, files, from, to, now);
+	// Games are only served alongside a schedule: without schedule.json the cutoff falls back and no results show.
+	if (written) await writeGames(adapter, deps, files, games, from, to, now);
 	await writeStandings(adapter, deps, files, gameDays, today, now);
 	return files;
 }
