@@ -137,13 +137,29 @@ describe('wildCardView', () => {
 	it('returns null for one or three divisions', () => {
 		const one = conference().filter((r) => r.division === 'A');
 		expect(wildCardView(snap(one), 'E')).toBeNull();
-		const extra = conference().map((r) => ({
-			...r,
-			division: 'C',
-			divisionName: 'Central',
-			teamAbbrev: `C${r.teamAbbrev}`
-		}));
-		expect(wildCardView(snap([...conference(), ...extra]), 'E')).toBeNull();
+		const third = [1, 2, 3].map((i) =>
+			row({
+				teamAbbrev: `EC${i}`,
+				division: 'C',
+				divisionName: 'Central',
+				divisionRank: i,
+				wildCardRank: 0
+			})
+		);
+		expect(wildCardView(snap([...conference(), ...third]), 'E')).toBeNull();
+	});
+
+	it('returns null when there are fewer than 2 non-top rows', () => {
+		const six = conference().filter((r) => r.wildCardRank === 0);
+		expect(wildCardView(snap(six), 'E')).toBeNull();
+		const seven = conference().filter((r) => r.wildCardRank <= 1);
+		expect(wildCardView(snap(seven), 'E')).toBeNull();
+	});
+
+	it('returns null when top rows of one division disagree on divisionName', () => {
+		const rows = conference();
+		find(rows, 'EA2').divisionName = 'Other';
+		expect(wildCardView(snap(rows), 'E')).toBeNull();
 	});
 
 	it('returns null when a team abbreviation repeats', () => {

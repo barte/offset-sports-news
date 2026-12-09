@@ -48,9 +48,10 @@ export function wildCardView(snapshot: StandingsSnapshot, conference: string): W
 		if (sorted.some((team, index) => team.divisionRank !== index + 1)) return null;
 		divisions.push({ abbrev, name: sorted[0].divisionName, teams: sorted });
 	}
-	divisions.sort((a, b) => a.name.localeCompare(b.name));
+	divisions.sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
 
 	const ranked = [...others].sort((a, b) => a.wildCardRank - b.wildCardRank);
+	if (ranked.length < 2) return null;
 	if (ranked.some((team, index) => team.wildCardRank !== index + 1)) return null;
 
 	return {
