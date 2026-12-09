@@ -26,6 +26,7 @@
 		index: DateIndex | null;
 		resultsFile: GamesFile | null;
 		upcomingFiles: GamesFile[];
+		upcomingOk: boolean;
 	}
 
 	const cutoffState = getCutoffContext();
@@ -62,7 +63,8 @@
 			requested: wanted,
 			index,
 			resultsFile,
-			upcomingFiles: upcomingLoaded.filter((file): file is GamesFile => file !== null)
+			upcomingFiles: upcomingLoaded.filter((file): file is GamesFile => file !== null),
+			upcomingOk: upcomingLoaded.every((file) => file !== null)
 		};
 	}
 
@@ -119,7 +121,11 @@
 		{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
 	</nav>
 	<h2>Upcoming</h2>
-	<UpcomingList days={upcoming} />
+	{#if ready.upcomingOk}
+		<UpcomingList days={upcoming} />
+	{:else}
+		<p>Upcoming games aren't available right now.</p>
+	{/if}
 {/if}
 
 <style>

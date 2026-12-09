@@ -11,7 +11,7 @@
 			{#if game.outcome.kind === 'final'}
 				{game.outcome.awayScore} @ <span title={game.home.name}>{game.home.abbrev}</span>
 				{game.outcome.homeScore}{#if game.outcome.end !== 'REG'}
-					<span class="note">{game.outcome.end}</span>{/if}
+					<span class="note">{` ${game.outcome.end}`}</span>{/if}
 			{:else}
 				@ <span title={game.home.name}>{game.home.abbrev}</span> ·
 				<span class="note">{game.outcome.kind === 'postponed' ? 'Postponed' : 'Not final'}</span>
