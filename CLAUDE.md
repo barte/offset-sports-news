@@ -45,7 +45,7 @@ Browser: loads JSON → core filters by the user's cutoff → renders
 - **How the cutoff works.** The user picks a game date D. The cutoff instant is the first game start (`startTimeUTC`) of the next game date that has games. Content is visible only if its timestamp is strictly before that instant. If no later game is known, fall back to D+1 at 12:00 UTC.
 - **An article's timestamp** is `max(published, updated, firstSeen)`. When there's no reliable timestamp, hide the article. The pipeline keeps the first version of each article it sees and ignores later edits, because sites add final scores to previews after publishing.
 - **All network I/O lives in pipeline adapters** (`pipeline/adapters/`). `core/` never fetches data, reads files or touches `localStorage`.
-- **League boundary.** Each league is a config entry (sources, metadata) plus an adapter implementing a shared interface (schedule, results, standings). The NHL is the only implementation for now.
+- **League boundary.** Each league is a config entry (sources, metadata) plus an adapter implementing a shared interface (schedule, results, standings). The NHL is the only implementation for now. The pipeline reaches a league only through `LeagueAdapter` (`pipeline/adapters/league.ts`); league-specific code stays in its adapter and config.
 - **Feed HTML is untrusted.** Sanitize it in the pipeline with an allowlist before writing any JSON. Never render unsanitized HTML in the browser.
 - **State between pipeline runs** is read back from the previously deployed data on the live site. Article data is never committed to git.
 - No global mutable state. Pass configuration in as arguments. Functions do one thing.
@@ -108,7 +108,10 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   └── routes/               # News, article, results, standings, settings
 ├── pipeline/
 │   ├── adapters/             # RSS + NHL API fetchers (all network I/O)
+│   │   ├── league.ts         # LeagueAdapter interface (schedule, results, standings)
+│   │   └── nhl.ts            # NHL implementation of LeagueAdapter
 │   ├── transform/            # Pure: parse, classify, sanitize, merge
+│   ├── league-data.ts        # Builds league files (schedule, games, standings) via LeagueAdapter
 │   └── run.ts                # Entry point: fetch → core → write static/data/
 ├── static/data/              # Generated JSON (gitignored)
 └── .github/workflows/        # Scheduled pipeline + Pages deploy
@@ -116,7 +119,7 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 
 ## Setup, run, test
 
-Tests are colocated as `*.test.ts` next to the code they cover (the `sv` default). Fixtures of real feed/API responses go next to the tests that use them.
+Tests are colocated as `*.test.ts` next to the code they cover (the `sv` default). Test fixtures are small, hand-written and modeled on real feed/API responses; never copy real feed content into the repo. They go next to the tests that use them.
 
 ```
 npm install
