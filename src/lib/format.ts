@@ -9,7 +9,10 @@ const formatter = new Intl.DateTimeFormat('en-US', {
 	timeZone: 'UTC'
 });
 
-/** Formats an ISO instant such as "Wed, Dec 2, 9:00 PM"; '' if unparseable. Omit timeZone for the local zone. */
+// 24-hour clock with 00 (not 24) for the midnight hour, e.g. "00:05", "19:00".
+const CLOCK_24H = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
+
+/** Formats an ISO instant such as "Wed, Dec 2, 21:00"; '' if unparseable. Omit timeZone for the local zone. */
 export function formatArticleTime(iso: string, timeZone?: string): string {
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return '';
@@ -17,21 +20,16 @@ export function formatArticleTime(iso: string, timeZone?: string): string {
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric',
-		hour: 'numeric',
-		minute: '2-digit',
+		...CLOCK_24H,
 		timeZone
 	}).format(date);
 }
 
-/** Formats an ISO instant as a local clock time such as "7:00 PM"; '' if unparseable. */
+/** Formats an ISO instant as a local 24-hour clock time such as "19:00"; '' if unparseable. */
 export function formatGameTime(iso: string, timeZone?: string): string {
 	const date = new Date(iso);
 	if (Number.isNaN(date.getTime())) return '';
-	return new Intl.DateTimeFormat('en-US', {
-		hour: 'numeric',
-		minute: '2-digit',
-		timeZone
-	}).format(date);
+	return new Intl.DateTimeFormat('en-US', { ...CLOCK_24H, timeZone }).format(date);
 }
 
 /** Formats a game date such as 2026-12-02 as "Wed, Dec 2, 2026". */

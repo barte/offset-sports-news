@@ -19,7 +19,12 @@ describe('formatArticleTime', () => {
 	it('formats article time in a given zone', () => {
 		expect(
 			formatArticleTime('2026-12-02T20:00:00.000Z', 'Europe/Stockholm').replace(/\s/g, ' ')
-		).toBe('Wed, Dec 2, 9:00 PM');
+		).toBe('Wed, Dec 2, 21:00');
+	});
+	it('uses a 24-hour clock with 00 for the midnight hour', () => {
+		expect(
+			formatArticleTime('2026-12-02T23:05:00.000Z', 'Europe/Stockholm').replace(/\s/g, ' ')
+		).toBe('Thu, Dec 3, 00:05');
 	});
 	it('returns an empty string for an unparseable ISO string', () => {
 		expect(formatArticleTime('not a date', 'UTC')).toBe('');
@@ -81,8 +86,13 @@ describe('formatSigned', () => {
 describe('formatGameTime', () => {
 	it('formats a start time in a given zone', () => {
 		expect(formatGameTime('2026-12-02T00:00:00Z', 'America/New_York').replace(/\s/g, ' ')).toBe(
-			'7:00 PM'
+			'19:00'
 		);
+	});
+	it('uses a 24-hour clock: two-digit hours and 00 for the midnight hour', () => {
+		expect(formatGameTime('2026-12-08T00:00:00Z', 'Europe/Stockholm')).toBe('01:00');
+		expect(formatGameTime('2026-12-07T23:30:00Z', 'Europe/Stockholm')).toBe('00:30');
+		expect(formatGameTime('2026-12-07T18:00:00Z', 'Europe/Stockholm')).toBe('19:00');
 	});
 	it('returns an empty string for an unparseable ISO string', () => {
 		expect(formatGameTime('not a date', 'UTC')).toBe('');
