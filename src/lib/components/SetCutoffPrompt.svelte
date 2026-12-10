@@ -32,11 +32,11 @@
 		font-size: 1.6rem;
 		line-height: 1.15;
 		margin: 0 0 var(--space-1);
-		color: #fff;
+		color: var(--color-heading);
 	}
 	p {
 		margin: 0 0 var(--space-3);
 		max-width: var(--measure);
-		color: var(--color-on-bar-muted);
+		color: var(--color-muted);
 	}
 </style>

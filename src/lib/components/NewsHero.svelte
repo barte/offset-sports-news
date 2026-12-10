@@ -24,6 +24,12 @@
 		color-scheme: dark;
 		margin-bottom: var(--space-3);
 	}
+	.hero :global(h1) {
+		color: #fff;
+	}
+	.hero :global(p) {
+		color: var(--color-on-bar-muted);
+	}
 	img {
 		position: absolute;
 		inset: 0;
