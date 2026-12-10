@@ -135,7 +135,8 @@
 		color: var(--color-muted);
 		border-top: 2px dashed var(--color-accent);
 	}
-	@media (max-width: 40rem) {
+	/* All 12 columns with full names only fit a 40rem-wide container when compact. */
+	@media (max-width: 48rem) {
 		table {
 			font-size: 0.875rem;
 		}
@@ -146,6 +147,8 @@
 		td {
 			padding-inline: var(--space-1);
 		}
+	}
+	@media (max-width: 40rem) {
 		.opt {
 			display: none;
 		}

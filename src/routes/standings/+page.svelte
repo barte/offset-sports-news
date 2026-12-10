@@ -66,7 +66,7 @@
 				href={resolve(
 					`standings/?${standingsQueryString({ view: kind, conference: query.conference })}`
 				)}
-				aria-current={query.view === kind ? 'page' : undefined}
+				aria-current={query.view === kind ? 'true' : undefined}
 			>
 				{label}
 			</a>
