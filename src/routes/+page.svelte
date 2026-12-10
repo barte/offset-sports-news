@@ -73,7 +73,7 @@
 </script>
 
 {#if cutoffState.cutoff === null}
-	<NewsHero><SetCutoffPrompt /></NewsHero>
+	<NewsHero panel><SetCutoffPrompt /></NewsHero>
 {:else}
 	<NewsHero>
 		<div class="through">
