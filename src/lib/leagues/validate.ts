@@ -67,6 +67,8 @@ export function isStandingsRow(value: unknown): value is StandingsRow {
 		isCount(value.divisionRank) &&
 		isCount(value.conferenceRank) &&
 		isCount(value.wildCardRank) &&
+		isInteger(value.leagueRank) &&
+		value.leagueRank >= 1 &&
 		isCount(value.gamesPlayed) &&
 		isCount(value.wins) &&
 		isCount(value.losses) &&

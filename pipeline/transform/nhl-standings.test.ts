@@ -14,6 +14,7 @@ function nhlStandingsRow(overrides: Record<string, unknown> = {}): Record<string
 		divisionSequence: 1,
 		conferenceSequence: 2,
 		wildcardSequence: 0,
+		leagueSequence: 7,
 		teamAbbrev: { default: 'COL' },
 		teamName: { default: 'Colorado Avalanche' },
 		gamesPlayed: 30,
@@ -57,6 +58,7 @@ describe('parseNhlStandings', () => {
 			divisionRank: 1,
 			conferenceRank: 2,
 			wildCardRank: 0,
+			leagueRank: 7,
 			gamesPlayed: 30,
 			wins: 20,
 			losses: 5,
@@ -83,6 +85,12 @@ describe('parseNhlStandings', () => {
 
 	it('rejects a table with 31 rows', () => {
 		expect(parseNhlStandings(table(31), D)).toBeNull();
+	});
+
+	it('rejects a row without leagueSequence', () => {
+		const t = table() as { standings: Record<string, unknown>[] };
+		t.standings[3] = nhlStandingsRow({ leagueSequence: undefined });
+		expect(parseNhlStandings(t, D)).toBeNull();
 	});
 
 	it('rejects a malformed row', () => {
