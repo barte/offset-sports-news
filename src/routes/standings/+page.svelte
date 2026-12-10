@@ -77,7 +77,7 @@
 			{#each [{ conference: 'E', label: 'East' }, { conference: 'W', label: 'West' }] as const as { conference, label } (conference)}
 				<a
 					href={resolve(`standings/?${standingsQueryString({ view: query.view, conference })}`)}
-					aria-current={query.conference === conference ? 'page' : undefined}
+					aria-current={query.conference === conference ? 'true' : undefined}
 				>
 					{label}
 				</a>
@@ -91,26 +91,58 @@
 {:else if tooOld}
 	<OldCutoffNotice />
 {:else if ready === null}
-	<p>Loading standings…</p>
+	<div class="stack"><p>Loading standings…</p></div>
 {:else if sections === null}
-	{#if ready.snapshot !== null}
-		{@render switches()}
-	{/if}
-	<p>Standings for {formatGameDate(cutoffState.cutoff)} aren't available.</p>
+	<div class="stack">
+		{#if ready.snapshot !== null}
+			{@render switches()}
+		{/if}
+		<p>Standings for {formatGameDate(cutoffState.cutoff)} aren't available.</p>
+	</div>
 {:else}
-	<h2>Standings · after {formatGameDate(cutoffState.cutoff)}</h2>
-	{@render switches()}
-	<StandingsTable {sections} />
+	<div class="stack">
+		<h2 class="card-head">Standings · after {formatGameDate(cutoffState.cutoff)}</h2>
+		{@render switches()}
+		<StandingsTable {sections} />
+	</div>
 {/if}
 
 <style>
+	.stack {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-3);
+	}
+	.stack > :global(*) {
+		margin: 0;
+	}
+	.card-head {
+		padding-bottom: var(--space-1);
+		border-bottom: 2px solid var(--color-accent);
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.125rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--color-heading);
+	}
 	.views {
 		display: flex;
-		gap: 1rem;
-		margin: 0.5rem 0;
+		flex-wrap: wrap;
+		gap: var(--space-2);
 	}
-	.views a[aria-current='page'] {
-		font-weight: 700;
+	.views a {
+		padding: var(--space-1) var(--space-3);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-pill);
+		background: var(--color-card);
+		color: var(--color-accent-text);
+		font-weight: 600;
 		text-decoration: none;
+	}
+	.views a[aria-current] {
+		background: var(--color-button);
+		border-color: var(--color-button);
+		color: #fff;
 	}
 </style>
