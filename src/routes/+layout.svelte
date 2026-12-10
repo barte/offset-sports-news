@@ -93,6 +93,10 @@
 		color: var(--color-brand-accent);
 	}
 
+	header a:focus-visible {
+		outline-color: var(--color-on-bar);
+	}
+
 	nav {
 		display: flex;
 		gap: var(--space-4);

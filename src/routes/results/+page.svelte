@@ -108,7 +108,7 @@
 	<p>Results aren't available right now.</p>
 {:else if dates.length === 0}
 	<p>No results up to your game day yet.</p>
-	<div class="card-head"><span>Upcoming</span></div>
+	<h2 class="card-head"><span>Upcoming</span></h2>
 	{#if ready.upcomingOk}
 		<UpcomingList days={upcoming} />
 	{:else}
@@ -116,7 +116,7 @@
 	{/if}
 {:else}
 	{#if chosen !== null}
-		<div class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></div>
+		<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
 	{/if}
 	{#if results === null}
 		<p>Results aren't available right now.</p>
@@ -127,7 +127,7 @@
 		{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
 		{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
 	</nav>
-	<div class="card-head"><span>Upcoming</span></div>
+	<h2 class="card-head"><span>Upcoming</span></h2>
 	{#if ready.upcomingOk}
 		<UpcomingList days={upcoming} />
 	{:else}

@@ -30,6 +30,22 @@
 	.hero :global(p) {
 		color: var(--color-on-bar-muted);
 	}
+	.hero :global(a:focus-visible),
+	.hero :global(button:focus-visible),
+	.hero :global(input:focus-visible) {
+		outline-color: var(--color-on-bar);
+	}
+	.hero :global(input) {
+		background: rgba(255, 255, 255, 0.08);
+		color: #fff;
+		border-color: var(--color-on-bar-muted);
+	}
+	@media (max-width: 40rem) {
+		.hero :global(button) {
+			white-space: normal;
+			text-align: left;
+		}
+	}
 	img {
 		position: absolute;
 		inset: 0;

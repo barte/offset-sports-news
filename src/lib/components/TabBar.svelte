@@ -47,6 +47,10 @@
 		text-decoration: none;
 	}
 
+	a:focus-visible {
+		outline-color: var(--color-on-bar);
+	}
+
 	a.current {
 		color: var(--color-on-bar);
 	}

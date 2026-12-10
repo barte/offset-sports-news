@@ -73,6 +73,14 @@
 </fieldset>
 
 <style>
+	h1 {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 2rem;
+		line-height: 1.15;
+		margin: 0 0 var(--space-3);
+		color: var(--color-heading);
+	}
 	.card {
 		display: flow-root;
 		max-width: var(--measure);
