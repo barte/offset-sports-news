@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { ScheduleFile } from '../leagues/types';
 import type { GameDate } from './game-date';
-import { cutoffFor, cutoffInstantFor } from './schedule-cutoff';
+import { cutoffFor, cutoffInstantFor, validGameDays } from './schedule-cutoff';
 
 const schedule: ScheduleFile = {
 	generatedAt: '2026-12-03T10:00:00.000Z',
@@ -139,4 +139,25 @@ describe('cutoffFor', () => {
 	])('returns %s', (_name, date, s, instant, nextGameDate) =>
 		expect(at(date, s)).toEqual({ instant, nextGameDate })
 	);
+});
+
+describe('validGameDays', () => {
+	const good = {
+		coverage: { from: '2026-10-01', to: '2027-04-30' },
+		gameDays: [{ gameDate: '2026-12-09', firstStartUTC: '2026-12-10T00:00:00Z' }]
+	};
+	it('returns the game days of a well-formed schedule', () => {
+		expect(validGameDays(good)).toEqual(good.gameDays);
+	});
+	it('returns null for null, non-array gameDays, null entries and bad dates', () => {
+		expect(validGameDays(null)).toBeNull();
+		expect(validGameDays({ ...good, gameDays: 'x' })).toBeNull();
+		expect(validGameDays({ ...good, gameDays: [null] })).toBeNull();
+		expect(
+			validGameDays({
+				...good,
+				gameDays: [{ gameDate: 'garbage', firstStartUTC: '2026-12-10T00:00:00Z' }]
+			})
+		).toBeNull();
+	});
 });

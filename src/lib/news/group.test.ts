@@ -92,4 +92,18 @@ describe('groupByGameDay', () => {
 		const bad = { ...art('x', '2026-12-10T03:00:00Z'), published: 'garbage' };
 		expect(groupByGameDay([bad], DAYS, TZ)).toEqual([]);
 	});
+	it('puts an article exactly at a first puck drop into that game day', () => {
+		expect(groupByGameDay([art('a', '2026-12-10T00:00:00Z')], DAYS, TZ)[0].gameDate).toBe(
+			'2026-12-09'
+		);
+	});
+	it('keeps each article once and correct with duplicate and unsorted game days', () => {
+		const days = [DAYS[1], DAYS[0], DAYS[1], DAYS[0]];
+		const input = [art('a', '2026-12-09T12:00:00Z'), art('b', '2026-12-10T12:00:00Z')];
+		const groups = groupByGameDay(input, days, TZ);
+		expect(groups.map((g) => [g.gameDate, g.articles.map((x) => x.id)])).toEqual([
+			['2026-12-09', ['b']],
+			['2026-12-08', ['a']]
+		]);
+	});
 });

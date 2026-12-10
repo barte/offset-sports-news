@@ -5,6 +5,7 @@
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
 	import { isOlderThanWindow } from '../lib/core/games';
+	import { validGameDays } from '../lib/core/schedule-cutoff';
 	import { nhl } from '../lib/leagues/nhl';
 	import { formatGameDate, cutoffWindowText } from '../lib/format';
 	import { dataUrl } from '../lib/news/data-url';
@@ -42,7 +43,7 @@
 	);
 
 	const groups = $derived(
-		groupByGameDay(visible, cutoffState.schedule?.gameDays ?? null, nhl.timeZone)
+		groupByGameDay(visible, validGameDays(cutoffState.schedule), nhl.timeZone)
 	);
 
 	$effect(() => {
