@@ -21,6 +21,7 @@ const finalGame = (overrides: Record<string, unknown> = {}): Record<string, unkn
 const row = (overrides: Record<string, unknown> = {}): Record<string, unknown> => ({
 	teamAbbrev: 'COL',
 	teamName: 'Colorado Avalanche',
+	teamCommonName: 'Avalanche',
 	conference: 'W',
 	conferenceName: 'Western',
 	division: 'C',
@@ -111,6 +112,20 @@ describe('parseStandingsSnapshot', () => {
 	it('rejects a leagueRank that is not a positive integer', () => {
 		for (const bad of [0, -1, 1.5, '3', null]) {
 			expect(parseStandingsSnapshot({ date: D, rows: [row({ leagueRank: bad })] }, D)).toBeNull();
+		}
+	});
+
+	it('rejects a standings row without teamCommonName', () => {
+		const rest = row();
+		delete rest.teamCommonName;
+		expect(parseStandingsSnapshot({ date: D, rows: [rest] }, D)).toBeNull();
+	});
+
+	it('rejects an empty or non-string teamCommonName', () => {
+		for (const bad of ['', null, 3]) {
+			expect(
+				parseStandingsSnapshot({ date: D, rows: [row({ teamCommonName: bad })] }, D)
+			).toBeNull();
 		}
 	});
 });

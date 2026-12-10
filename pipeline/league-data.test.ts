@@ -40,6 +40,7 @@ function game(id: number, gameDate: string): Game {
 const ROW: StandingsRow = {
 	teamAbbrev: 'AAA',
 	teamName: 'Alpha Aces',
+	teamCommonName: 'Aces',
 	conference: 'E',
 	conferenceName: 'Eastern',
 	division: 'A',

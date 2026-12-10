@@ -17,6 +17,7 @@ function parseRow(raw: unknown, date: GameDate): StandingsRow | null {
 	const row = {
 		teamAbbrev: defaultName(raw.teamAbbrev),
 		teamName: defaultName(raw.teamName),
+		teamCommonName: defaultName(raw.teamCommonName),
 		conference: raw.conferenceAbbrev,
 		conferenceName: raw.conferenceName,
 		division: raw.divisionAbbrev,
