@@ -14,6 +14,7 @@ function row(overrides: Partial<StandingsRow>): StandingsRow {
 		divisionRank: 1,
 		conferenceRank: 1,
 		wildCardRank: 0,
+		leagueRank: 1,
 		gamesPlayed: 20,
 		wins: 10,
 		losses: 8,

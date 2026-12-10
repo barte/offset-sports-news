@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { formatPointPct, formatSigned } from '../format';
-	import type { StandingsRow } from '../leagues/types';
-	import type { WildCardView } from '../leagues/nhl-wild-card';
+	import type { RankedRow, StandingsSection } from '../leagues/standings-views';
 
-	let { view }: { view: WildCardView } = $props();
+	let { sections }: { sections: StandingsSection[] } = $props();
 </script>
 
-{#snippet teamRow(team: StandingsRow)}
+{#snippet teamRow({ rank, team }: RankedRow)}
 	<tr>
+		<td class="rank">{rank}</td>
 		<th scope="row" class="team">{team.teamName}</th>
 		<td>{team.gamesPlayed}</td>
 		<td class="opt">{team.wins}</td>
@@ -26,6 +26,7 @@
 	<table>
 		<thead>
 			<tr>
+				<th scope="col" class="rank"><abbr title="Rank">#</abbr></th>
 				<th scope="col" class="team">Team</th>
 				<th scope="col">GP</th>
 				<th scope="col" class="opt">W</th>
@@ -40,19 +41,15 @@
 			</tr>
 		</thead>
 		<tbody>
-			{#each view.divisions as division (division.abbrev)}
-				<tr class="section"><th scope="rowgroup" colspan="11">{division.name}</th></tr>
-				{#each division.teams as team (team.teamAbbrev)}
-					{@render teamRow(team)}
+			{#each sections as section, index (index)}
+				{#if section.divider}
+					<tr class="line"><th scope="rowgroup" colspan="12">{section.heading}</th></tr>
+				{:else if section.heading !== null}
+					<tr class="section"><th scope="rowgroup" colspan="12">{section.heading}</th></tr>
+				{/if}
+				{#each section.rows as row (row.team.teamAbbrev)}
+					{@render teamRow(row)}
 				{/each}
-			{/each}
-			<tr class="section"><th scope="rowgroup" colspan="11">Wild card</th></tr>
-			{#each view.wildCard as team (team.teamAbbrev)}
-				{@render teamRow(team)}
-			{/each}
-			<tr class="line"><th scope="rowgroup" colspan="11">Playoff line</th></tr>
-			{#each view.rest as team (team.teamAbbrev)}
-				{@render teamRow(team)}
 			{/each}
 		</tbody>
 	</table>

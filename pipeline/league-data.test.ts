@@ -47,6 +47,7 @@ const ROW: StandingsRow = {
 	divisionRank: 1,
 	conferenceRank: 1,
 	wildCardRank: 0,
+	leagueRank: 1,
 	gamesPlayed: 10,
 	wins: 6,
 	losses: 3,
@@ -237,6 +238,27 @@ describe('buildLeagueFiles', () => {
 		const index = JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex;
 		expect(index.dates).toHaveLength(31);
 		expect(files.get('nhl/standings/2026-11-10.json')).toBe(prev['nhl/standings/2026-11-10.json']);
+	});
+
+	it('re-fetches previous standings files that lack leagueRank', async () => {
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
+		const dates = allDates('2026-11-03', '2026-12-03');
+		const prev = standingsPrevious(dates);
+		for (const date of dates) {
+			const oldRow: Partial<StandingsRow> = { ...ROW };
+			delete oldRow.leagueRank;
+			prev[`nhl/standings/${date}.json`] = JSON.stringify({
+				date,
+				rows: [oldRow],
+				fetchedAt: '2026-12-03T09:00:00.000Z'
+			});
+		}
+		const deps = fakeDeps(prev);
+		await buildLeagueFiles(adapter, deps, NOW);
+		expect(adapter.standingsCalls).toHaveLength(31);
+		expect(deps.logged).toContain(
+			'standings: previous file for 2026-11-10 is missing or invalid, ignoring it'
+		);
 	});
 
 	it('drops previous dates outside the window', async () => {

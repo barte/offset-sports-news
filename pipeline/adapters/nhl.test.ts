@@ -78,6 +78,7 @@ function standingsJson(date: string): string {
 			divisionSequence: 1,
 			conferenceSequence: 2,
 			wildcardSequence: 0,
+			leagueSequence: 1,
 			teamAbbrev: { default: `T${i}` },
 			teamName: { default: `Team ${i}` },
 			gamesPlayed: 30,
