@@ -5,9 +5,18 @@
 	import { NHL_SOURCES } from '../../lib/news/sources';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
+	import { getThemeContext } from '../../lib/settings/theme-state.svelte';
+	import type { ThemeChoice } from '../../lib/core/theme';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
+	const theme = getThemeContext();
+
+	const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
+		{ value: 'system', label: 'System' },
+		{ value: 'light', label: 'Light' },
+		{ value: 'dark', label: 'Dark' }
+	];
 
 	function saveCutoff(date: GameDate): void {
 		settings.setCutoff(nhl.id, date);
@@ -21,6 +30,22 @@
 <p>
 	<button type="button" onclick={() => settings.clearCutoff(nhl.id)}>Clear cutoff</button>
 </p>
+
+<fieldset>
+	<legend>Theme</legend>
+	{#each THEME_OPTIONS as option (option.value)}
+		<label>
+			<input
+				type="radio"
+				name="theme"
+				value={option.value}
+				checked={theme.choice === option.value}
+				onchange={() => theme.setChoice(option.value)}
+			/>
+			{option.label}
+		</label>
+	{/each}
+</fieldset>
 
 <fieldset>
 	<legend>Sources</legend>

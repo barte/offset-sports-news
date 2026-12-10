@@ -46,3 +46,5 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The headline font is Barlow Condensed by Jeremy Tribby, licensed under the SIL Open Font License 1.1 (`src/lib/assets/fonts/OFL.txt`).

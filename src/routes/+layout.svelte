@@ -1,10 +1,12 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import favicon from '#lib/assets/favicon.svg';
+	import '../lib/styles/global.css';
 	import CutoffBanner from '../lib/components/CutoffBanner.svelte';
 	import { nhl } from '../lib/leagues/nhl';
 	import { CutoffState, setCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { SettingsState, setSettingsContext } from '../lib/settings/settings-state.svelte';
+	import { ThemeState, setThemeContext } from '../lib/settings/theme-state.svelte';
 	import type { LayoutProps } from './$types';
 
 	let { children }: LayoutProps = $props();
@@ -12,10 +14,17 @@
 	const settings = new SettingsState(() => window.localStorage);
 	setSettingsContext(settings);
 
+	const theme = new ThemeState(
+		() => window.localStorage,
+		() => window.matchMedia('(prefers-color-scheme: dark)')
+	);
+	setThemeContext(theme);
+
 	const cutoffState = new CutoffState(settings, nhl, () => Date.now());
 	setCutoffContext(cutoffState);
 
 	$effect(() => settings.connect(window));
+	$effect(() => theme.connect(window));
 	$effect(() => {
 		void cutoffState.loadSchedule();
 	});
@@ -42,12 +51,6 @@
 </main>
 
 <style>
-	:global(body) {
-		margin: 0;
-		font-family: system-ui, sans-serif;
-		line-height: 1.5;
-	}
-
 	header {
 		display: flex;
 		flex-wrap: wrap;
