@@ -1,5 +1,6 @@
 import type { Cutoff } from './core/cutoff';
 import type { GameDate } from './core/game-date';
+import type { GameEnd } from './leagues/types';
 
 const formatter = new Intl.DateTimeFormat('en-US', {
 	weekday: 'short',
@@ -66,4 +67,9 @@ export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): stri
 	return cutoff.nextGameDate === null
 		? `The schedule after ${formatGameDate(cutoffGameDate)} isn't known yet, so you'll see news up to the morning after it (North American time).`
 		: `Game dates follow North American time. You'll see news from before the games of ${formatGameDate(cutoff.nextGameDate)} start.`;
+}
+
+/** Labels how a finished game ended: "Final", "Final/OT" or "Final/SO". */
+export function finalLabel(end: GameEnd): string {
+	return end === 'REG' ? 'Final' : `Final/${end}`;
 }

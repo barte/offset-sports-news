@@ -7,7 +7,8 @@ import {
 	formatGameTime,
 	formatPointPct,
 	formatShortGameDate,
-	formatSigned
+	formatSigned,
+	finalLabel
 } from './format';
 
 describe('formatGameDate', () => {
@@ -106,4 +107,14 @@ describe('formatShortGameDate', () => {
 		['2027-01-01', 'Jan 1'],
 		['2026-12-31', 'Dec 31']
 	] as const)('%s → %s', (d, e) => expect(formatShortGameDate(d as GameDate)).toBe(e));
+});
+
+describe('finalLabel', () => {
+	it.each([
+		['REG', 'Final'],
+		['OT', 'Final/OT'],
+		['SO', 'Final/SO']
+	] as const)('labels %s as %s', (end, expected) => {
+		expect(finalLabel(end)).toBe(expected);
+	});
 });
