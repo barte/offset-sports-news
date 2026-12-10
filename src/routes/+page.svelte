@@ -1,10 +1,14 @@
 <script lang="ts">
+	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
 	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
+	import StepButton from '../lib/components/StepButton.svelte';
 	import { isOlderThanWindow } from '../lib/core/games';
-	import { cutoffWindowText } from '../lib/format';
+	import { nhl } from '../lib/leagues/nhl';
+	import { formatGameDate, cutoffWindowText } from '../lib/format';
 	import { dataUrl } from '../lib/news/data-url';
+	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/news/load';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
 	import type { Article } from '../lib/news/types';
@@ -37,6 +41,10 @@
 			: selectVisibleArticles(loaded, cutoffInstant, settings.current?.disabledSources ?? [])
 	);
 
+	const groups = $derived(
+		groupByGameDay(visible, cutoffState.schedule?.gameDays ?? null, nhl.timeZone)
+	);
+
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
 		if (instantMs === null || tooOld || !cutoffState.scheduleDone) return;
@@ -64,21 +72,43 @@
 </script>
 
 {#if cutoffState.cutoff === null}
-	<SetCutoffPrompt />
-{:else if tooOld}
-	<OldCutoffNotice />
-{:else if !cutoffState.scheduleDone || status === 'loading'}
-	<p>Loading news…</p>
-{:else if status === 'unavailable'}
-	<p>News data isn't available right now.</p>
+	<NewsHero><SetCutoffPrompt /></NewsHero>
 {:else}
-	<p class="window">{windowText}</p>
-	<NewsList articles={visible} />
+	<NewsHero>
+		<div class="through">
+			<div class="label">Watched through</div>
+			<div class="date">{formatGameDate(cutoffState.cutoff)}</div>
+		</div>
+		<StepButton />
+	</NewsHero>
+	{#if tooOld}
+		<OldCutoffNotice />
+	{:else if !cutoffState.scheduleDone || status === 'loading'}
+		<p>Loading news…</p>
+	{:else if status === 'unavailable'}
+		<p>News data isn't available right now.</p>
+	{:else}
+		<p class="window">{windowText}</p>
+		<NewsList {groups} />
+	{/if}
 {/if}
 
 <style>
+	.label {
+		font-size: 0.7rem;
+		letter-spacing: 0.1em;
+		text-transform: uppercase;
+		font-weight: 700;
+		color: var(--color-on-bar-muted);
+	}
+	.date {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.6rem;
+		line-height: 1.15;
+	}
 	.window {
 		font-size: 0.85rem;
-		color: #555;
+		color: var(--color-muted);
 	}
 </style>
