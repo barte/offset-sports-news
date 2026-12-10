@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
-import type { Article, NewsIndex, ScheduleFile } from '../src/lib/news/types';
+import type { ScheduleFile } from '../src/lib/leagues/types';
+import type { Article, NewsIndex } from '../src/lib/news/types';
+import { NHL_TEAM_COUNT } from './transform/nhl-standings';
 import { runPipeline, type PipelineDeps } from './pipeline';
 
 vi.mock('./transform/to-article', async (importOriginal) => {
@@ -27,7 +29,11 @@ function rss(title: string): string {
 const ONE_ITEM_RSS = rss('Original title');
 const SAME_ITEM_EDITED_RSS = rss('Edited title');
 
-const PREV_SCHEDULE_JSON = '{"previous":"schedule"}';
+const PREV_SCHEDULE_JSON = JSON.stringify({
+	generatedAt: '2026-12-03T09:00:00.000Z',
+	coverage: { from: '2026-11-03', to: '2026-12-10' },
+	gameDays: [{ gameDate: '2026-12-01', firstStartUTC: '2026-12-01T23:00:00Z' }]
+});
 const PREV_ARTICLE: Article = {
 	id: 'prev-1',
 	sourceId: 'dailyfaceoff',
@@ -109,6 +115,84 @@ describe('runPipeline', () => {
 		const index = JSON.parse(out.files.get('nhl/news/index.json')!) as NewsIndex;
 		expect(index.days).toEqual(['2026-12-03']);
 		expect(index.generatedAt).toBe('2026-12-03T10:00:00.000Z');
+	});
+
+	it('writes games and standings files when the fakes serve them', async () => {
+		const deps = fakeDeps({ feeds: {}, scheduleOk: true });
+		const base = deps.fetchText.bind(deps);
+		const team = (abbrev: string, score: number): unknown => ({
+			abbrev,
+			placeName: { default: abbrev },
+			commonName: { default: 'Team' },
+			score
+		});
+		deps.fetchText = (url) => {
+			const week = /v1\/schedule\/(.+)$/.exec(url);
+			if (week) {
+				const gameWeek = Array.from({ length: 7 }, (_, i) => {
+					const date = addDays(week[1] as GameDate, i);
+					return {
+						date,
+						games:
+							i === 0
+								? [
+										{
+											id: 1000 + Number(date.slice(5, 7)) * 40 + Number(date.slice(8)),
+											gameType: 2,
+											gameState: 'OFF',
+											gameScheduleState: 'OK',
+											startTimeUTC: `${date}T23:00:00Z`,
+											awayTeam: team('AAA', 1),
+											homeTeam: team('BBB', 2),
+											gameOutcome: { lastPeriodType: 'REG' }
+										}
+									]
+								: []
+					};
+				});
+				return Promise.resolve(JSON.stringify({ gameWeek }));
+			}
+			const standings = /v1\/standings\/(.+)$/.exec(url);
+			if (standings) {
+				return Promise.resolve(
+					JSON.stringify({
+						standings: Array.from({ length: NHL_TEAM_COUNT }, (_, i) => ({
+							date: standings[1],
+							conferenceAbbrev: 'E',
+							conferenceName: 'Eastern',
+							divisionAbbrev: 'A',
+							divisionName: 'Atlantic',
+							divisionSequence: 1,
+							conferenceSequence: 1,
+							wildcardSequence: 0,
+							teamAbbrev: { default: `T${i}` },
+							teamName: { default: `Team ${i}` },
+							gamesPlayed: 30,
+							wins: 20,
+							losses: 5,
+							otLosses: 5,
+							points: 45,
+							pointPctg: 0.75,
+							regulationWins: 17,
+							goalDifferential: 22,
+							l10Wins: 7,
+							l10Losses: 2,
+							l10OtLosses: 1,
+							streakCode: 'W',
+							streakCount: 3
+						}))
+					})
+				);
+			}
+			return base(url);
+		};
+		const out = await runPipeline(deps);
+		const keys = [...out.files.keys()];
+		expect(keys).toContain('nhl/games/index.json');
+		expect(keys.filter((k) => /^nhl\/games\/2026/.test(k)).length).toBeGreaterThan(0);
+		expect(keys).toContain('nhl/standings/index.json');
+		expect(keys).toContain('nhl/standings/2026-12-03.json');
+		expect(keys.filter((k) => /^nhl\/standings\/2026/.test(k))).toHaveLength(31);
 	});
 
 	it('continues when one feed fails and logs it', async () => {

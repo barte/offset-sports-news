@@ -1,39 +1,33 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
-	import CutoffPicker from '../lib/components/CutoffPicker.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
-	import { todayInTimeZone, type GameDate } from '../lib/core/game-date';
-	import { cutoffFor } from '../lib/core/schedule-cutoff';
-	import { getCutoffGameDate } from '../lib/core/settings';
-	import { formatGameDate } from '../lib/format';
-	import { nhl } from '../lib/leagues/nhl';
+	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
+	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
+	import { isOlderThanWindow } from '../lib/core/games';
+	import { cutoffWindowText } from '../lib/format';
 	import { dataUrl } from '../lib/news/data-url';
 	import { fetchJson } from '../lib/news/load';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
-	import type { Article, ScheduleFile } from '../lib/news/types';
+	import type { Article } from '../lib/news/types';
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
+	import { getCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../lib/settings/settings-state.svelte';
 
 	const settings = getSettingsContext();
+	const cutoffState = getCutoffContext();
 
-	const today = $derived(todayInTimeZone(new Date(), nhl.timeZone));
-	const cutoff = $derived(getCutoffGameDate(settings.current, nhl.id, today));
-
-	let schedule = $state<ScheduleFile | null>(null);
-	let scheduleDone = $state(false);
 	let loaded = $state<Article[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
 	let requestCounter = 0;
 
-	// cutoffFor validates the schedule and falls back conservatively when it is null.
-	const cutoffResult = $derived(cutoff === null ? null : cutoffFor(cutoff, schedule));
-	const cutoffInstant = $derived(cutoffResult === null ? null : cutoffResult.instant);
-	const windowText = $derived.by(() => {
-		if (cutoffResult === null) return '';
-		return cutoffResult.nextGameDate === null
-			? "Game dates follow North American time. You'll see news published before the next game day starts."
-			: `Game dates follow North American time. You'll see news published before the games of ${formatGameDate(cutoffResult.nextGameDate)} start.`;
-	});
+	const tooOld = $derived(
+		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
+	);
+	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
+	const windowText = $derived(
+		cutoffState.cutoff === null || cutoffState.result === null
+			? ''
+			: cutoffWindowText(cutoffState.cutoff, cutoffState.result)
+	);
 	const instantMs = $derived(cutoffInstant === null ? null : cutoffInstant.getTime());
 
 	// Always filtered from the current settings, never once at load time.
@@ -44,15 +38,8 @@
 	);
 
 	$effect(() => {
-		void fetchJson<ScheduleFile>(dataUrl('nhl/schedule.json')).then((file) => {
-			schedule = file;
-			scheduleDone = true;
-		});
-	});
-
-	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
-		if (instantMs === null || !scheduleDone) return;
+		if (instantMs === null || tooOld || !cutoffState.scheduleDone) return;
 		const token = ++requestCounter;
 		status = 'loading';
 		void loadNews(token, new Date(instantMs));
@@ -74,40 +61,22 @@
 		loaded = files.flatMap((file) => (Array.isArray(file) ? file.filter(isArticle) : []));
 		status = 'ready';
 	}
-
-	function saveCutoff(date: GameDate): void {
-		settings.setCutoff(nhl.id, date);
-	}
 </script>
 
-{#if cutoff === null}
-	<h1>Set your spoiler cutoff</h1>
-	<p>
-		This site shows {nhl.name} content only up to the game day you have watched. Pick that day to get
-		started.
-	</p>
-	<CutoffPicker value={null} max={today} onSave={saveCutoff} />
+{#if cutoffState.cutoff === null}
+	<SetCutoffPrompt />
+{:else if tooOld}
+	<OldCutoffNotice />
+{:else if !cutoffState.scheduleDone || status === 'loading'}
+	<p>Loading news…</p>
+{:else if status === 'unavailable'}
+	<p>News data isn't available right now.</p>
 {:else}
-	<p class="banner">
-		Showing {nhl.name} content up to the games of {formatGameDate(cutoff)}
-		<a href={resolve('/settings')}>Change</a>
-	</p>
-	{#if !scheduleDone || status === 'loading'}
-		<p>Loading news…</p>
-	{:else if status === 'unavailable'}
-		<p>News data isn't available right now.</p>
-	{:else}
-		<p class="window">{windowText}</p>
-		<NewsList articles={visible} />
-	{/if}
+	<p class="window">{windowText}</p>
+	<NewsList articles={visible} />
 {/if}
 
 <style>
-	.banner {
-		padding: 0.5rem 0.75rem;
-		background: #eef;
-		border-radius: 0.25rem;
-	}
 	.window {
 		font-size: 0.85rem;
 		color: #555;

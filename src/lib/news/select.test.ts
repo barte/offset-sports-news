@@ -112,6 +112,38 @@ describe('selectVisibleArticles edge cases', () => {
 	});
 });
 
+describe('selectVisibleArticles order', () => {
+	it('sorts visible articles by published time, newest first, even when effective times disagree', () => {
+		const backfilled = {
+			...BEFORE_DFO,
+			updated: null,
+			id: 'b',
+			published: '2026-12-01T10:00:00.000Z',
+			firstSeen: '2026-12-02T23:00:00.000Z'
+		};
+		const fresh = {
+			...BEFORE_DFO,
+			updated: null,
+			id: 'f',
+			published: '2026-12-02T12:00:00.000Z',
+			firstSeen: '2026-12-02T12:05:00.000Z'
+		};
+		expect(selectVisibleArticles([backfilled, fresh], cutoff, []).map((a) => a.id)).toEqual([
+			'f',
+			'b'
+		]);
+	});
+
+	it('still filters by the effective timestamp', () => {
+		const late = {
+			...BEFORE_DFO,
+			published: '2026-12-01T10:00:00.000Z',
+			firstSeen: '2026-12-03T01:00:00.000Z'
+		};
+		expect(selectVisibleArticles([late], cutoff, [])).toEqual([]);
+	});
+});
+
 describe('findReadableArticle', () => {
 	it('returns null when the first copy of an id is hidden and the second is visible', () => {
 		const hidden = { ...AFTER, id: 'dup' };
