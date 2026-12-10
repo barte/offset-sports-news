@@ -1,36 +1,29 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
-	import { todayInTimeZone, type GameDate } from '../../lib/core/game-date';
-	import { cutoffInstantFor } from '../../lib/core/schedule-cutoff';
-	import { getCutoffGameDate } from '../../lib/core/settings';
+	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import { formatArticleTime } from '../../lib/format';
-	import { nhl } from '../../lib/leagues/nhl';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { findReadableArticle } from '../../lib/news/select';
 	import { NHL_SOURCES } from '../../lib/news/sources';
-	import type { Article, ScheduleFile } from '../../lib/news/types';
+	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
-	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
+	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 
-	const settings = getSettingsContext();
+	const cutoffState = getCutoffContext();
 
-	const today = $derived(todayInTimeZone(new Date(), nhl.timeZone));
-	const cutoff = $derived(getCutoffGameDate(settings.current, nhl.id, today));
+	const cutoff = $derived(cutoffState.cutoff);
 	const day = $derived(page.url.searchParams.get('day'));
 	const id = $derived(page.url.searchParams.get('id'));
 
-	let schedule = $state<ScheduleFile | null>(null);
-	let scheduleDone = $state(false);
 	let articles = $state<unknown[]>([]);
 	let loadedDay = $state<string | null>(null);
 	let requestCounter = 0;
 
-	const cutoffInstant = $derived(cutoff === null ? null : cutoffInstantFor(cutoff, schedule));
+	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
 	const invalidQuery = $derived(id === null || id === '' || !isDayKey(day));
-	const loading = $derived(!invalidQuery && (!scheduleDone || loadedDay !== day));
+	const loading = $derived(!invalidQuery && (!cutoffState.scheduleDone || loadedDay !== day));
 
 	// Always checked against the current cutoff, never once at load time.
 	const article = $derived<Article | null>(
@@ -47,13 +40,6 @@
 	const timeText = $derived(article === null ? '' : formatArticleTime(article.published));
 
 	$effect(() => {
-		void fetchJson<ScheduleFile>(dataUrl('nhl/schedule.json')).then((file) => {
-			schedule = file;
-			scheduleDone = true;
-		});
-	});
-
-	$effect(() => {
 		if (cutoff === null || !isDayKey(day)) return;
 		const requestedDay = day;
 		const token = ++requestCounter;
@@ -63,19 +49,10 @@
 			loadedDay = requestedDay;
 		});
 	});
-
-	function saveCutoff(date: GameDate): void {
-		settings.setCutoff(nhl.id, date);
-	}
 </script>
 
 {#if cutoff === null}
-	<h1>Set your spoiler cutoff</h1>
-	<p>
-		This site shows {nhl.name} content only up to the game day you have watched. Pick that day to get
-		started.
-	</p>
-	<CutoffPicker value={null} max={today} onSave={saveCutoff} />
+	<SetCutoffPrompt />
 	<p><a href={resolve('/')}>Go to the start page</a></p>
 {:else if loading}
 	<p>Loading article…</p>

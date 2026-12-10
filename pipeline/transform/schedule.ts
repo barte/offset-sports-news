@@ -1,18 +1,6 @@
 import type { GameDay } from '../../src/lib/core/cutoff';
-import { addDays, isGameDate, type GameDate } from '../../src/lib/core/game-date';
+import { isGameDate, type GameDate } from '../../src/lib/core/game-date';
 import { parseInstant } from '../../src/lib/core/instant';
-
-/** Week start dates, from today - daysBack, stepping 7 days while <= today + daysAhead. */
-export function scheduleWeekStarts(
-	today: GameDate,
-	daysBack: number,
-	daysAhead: number
-): GameDate[] {
-	const last = addDays(today, daysAhead);
-	const starts: GameDate[] = [];
-	for (let d = addDays(today, -daysBack); d <= last; d = addDays(d, 7)) starts.push(d);
-	return starts;
-}
 
 function isRecord(value: unknown): value is Record<string, unknown> {
 	return typeof value === 'object' && value !== null;
