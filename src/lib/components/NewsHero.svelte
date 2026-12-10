@@ -52,7 +52,7 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		object-position: center 40%;
+		object-position: center 46%;
 		filter: grayscale(1) contrast(1.1);
 		opacity: 0.35;
 	}

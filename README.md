@@ -50,4 +50,4 @@ MIT. See [LICENSE](LICENSE).
 
 The headline font is Barlow Condensed by Jeremy Tribby, licensed under the SIL Open Font License 1.1 (`src/lib/assets/fonts/OFL.txt`).
 
-News page photo by Markus Spiske on Unsplash (Unsplash License).
+News page photo by Tony Schnagl on Pexels (Pexels License).
