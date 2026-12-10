@@ -13,6 +13,7 @@ import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
 import { isSvgLogo } from './transform/logo';
+import { cropLogo } from './transform/svg-bounds';
 
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
@@ -260,7 +261,7 @@ function collectAbbrevs(prefix: string, files: ReadonlyMap<string, string>): str
 	return [...found].filter(isTeamAbbrev).sort();
 }
 
-/** A logo is never refetched while a valid previous copy exists. */
+/** A logo is never refetched while a valid previous copy exists. Logos are cropped to their artwork. */
 async function writeLogos(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
@@ -274,7 +275,8 @@ async function writeLogos(
 			const path = logoPath(abbrev, variant)!;
 			const previous = await deps.readPrevious(path);
 			if (previous !== null && isSvgLogo(previous)) {
-				files.set(path, previous);
+				// Cropping is idempotent, so copies saved before cropping existed get cropped too.
+				files.set(path, cropLogo(previous));
 				reused++;
 				continue;
 			}
@@ -283,7 +285,7 @@ async function writeLogos(
 				deps.log(`logos: ${abbrev} ${variant} unavailable, skipping`);
 				missing++;
 			} else {
-				files.set(path, logo);
+				files.set(path, cropLogo(logo));
 				fetched++;
 			}
 		}

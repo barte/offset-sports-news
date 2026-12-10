@@ -458,6 +458,16 @@ describe('buildLeagueFiles logos', () => {
 		expect(files.get('nhl/logos/AAA-light.svg')).toBe(SVG);
 	});
 
+	it('crops fetched and reused logos to their artwork', async () => {
+		const wide = (viewBox: string): string =>
+			`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><path d="M100 100h200v100h-200z"/></svg>`;
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, logo: () => wide('0 0 960 640') });
+		const deps = fakeDeps({ 'nhl/logos/AAA-light.svg': wide('0 0 960 640') });
+		const files = await buildLeagueFiles(adapter, deps, NOW);
+		expect(files.get('nhl/logos/AAA-light.svg')).toBe(wide('94 94 212 112'));
+		expect(files.get('nhl/logos/AAA-dark.svg')).toBe(wide('94 94 212 112'));
+	});
+
 	it('reuses a valid previous logo without fetching it', async () => {
 		const prev = '<svg viewBox="0 0 1 1"></svg>';
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
