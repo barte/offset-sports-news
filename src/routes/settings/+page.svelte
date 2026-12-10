@@ -107,8 +107,8 @@
 		letter-spacing: 0.04em;
 		color: var(--color-heading);
 	}
-	.clear {
-		margin: var(--space-3) 0 0;
+	.card .clear {
+		margin: var(--space-2) 0 0;
 	}
 	.outline {
 		font: inherit;
@@ -153,8 +153,12 @@
 		color: #fff;
 	}
 	.segmented input:focus-visible + span {
-		outline: 2px solid var(--color-accent);
+		/* Inset double ring: contrasts with both the checked and unchecked state, and is not clipped. */
+		outline: 2px solid transparent;
 		outline-offset: -4px;
+		box-shadow:
+			inset 0 0 0 2px var(--color-card),
+			inset 0 0 0 4px var(--color-heading);
 	}
 	.sources label {
 		display: block;
