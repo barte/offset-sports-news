@@ -165,6 +165,7 @@ describe('runPipeline', () => {
 							divisionSequence: 1,
 							conferenceSequence: 1,
 							wildcardSequence: 0,
+							leagueSequence: i + 1,
 							teamAbbrev: { default: `T${i}` },
 							teamName: { default: `Team ${i}` },
 							gamesPlayed: 30,

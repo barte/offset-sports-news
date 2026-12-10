@@ -28,6 +28,7 @@ const row = (overrides: Record<string, unknown> = {}): Record<string, unknown> =
 	divisionRank: 1,
 	conferenceRank: 2,
 	wildCardRank: 0,
+	leagueRank: 3,
 	gamesPlayed: 30,
 	wins: 20,
 	losses: 5,
@@ -99,6 +100,18 @@ describe('parseStandingsSnapshot', () => {
 
 	it('rejects a malformed row', () => {
 		expect(parseStandingsSnapshot({ date: D, rows: [row({ wins: 'x' })] }, D)).toBeNull();
+	});
+
+	it('rejects a standings row without leagueRank', () => {
+		const rest = row();
+		delete rest.leagueRank;
+		expect(parseStandingsSnapshot({ date: D, rows: [rest] }, D)).toBeNull();
+	});
+
+	it('rejects a leagueRank that is not a positive integer', () => {
+		for (const bad of [0, -1, 1.5, '3', null]) {
+			expect(parseStandingsSnapshot({ date: D, rows: [row({ leagueRank: bad })] }, D)).toBeNull();
+		}
 	});
 });
 

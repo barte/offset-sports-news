@@ -8,7 +8,12 @@
 	import { isOlderThanWindow } from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import type { StandingsSnapshot } from '../../lib/leagues/types';
-	import { wildCardView } from '../../lib/leagues/nhl-wild-card';
+	import {
+		STANDINGS_VIEWS,
+		parseStandingsQuery,
+		standingsQueryString
+	} from '../../lib/leagues/standings-query';
+	import { standingsSections } from '../../lib/leagues/standings-views';
 	import { parseStandingsSnapshot } from '../../lib/leagues/validate';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
@@ -20,7 +25,7 @@
 	}
 
 	const cutoffState = getCutoffContext();
-	const conference = $derived(page.url.searchParams.get('conference') === 'W' ? 'W' : 'E');
+	const query = $derived(parseStandingsQuery(page.url.searchParams));
 	const tooOld = $derived(
 		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
 	);
@@ -46,10 +51,40 @@
 
 	// Nothing is shown until the snapshot was loaded for the current cutoff.
 	const ready = $derived(loaded !== null && loaded.cutoff === cutoffState.cutoff ? loaded : null);
-	const view = $derived(
-		ready === null || ready.snapshot === null ? null : wildCardView(ready.snapshot, conference)
+	// Switching views reuses the loaded snapshot: it is keyed by cutoff only.
+	const sections = $derived(
+		ready === null || ready.snapshot === null
+			? null
+			: standingsSections(ready.snapshot, query.view, query.conference)
 	);
 </script>
+
+{#snippet switches()}
+	<nav class="views" aria-label="Standings view">
+		{#each STANDINGS_VIEWS as { kind, label } (kind)}
+			<a
+				href={resolve(
+					`standings/?${standingsQueryString({ view: kind, conference: query.conference })}`
+				)}
+				aria-current={query.view === kind ? 'page' : undefined}
+			>
+				{label}
+			</a>
+		{/each}
+	</nav>
+	{#if query.view !== 'league'}
+		<nav class="views" aria-label="Conference">
+			{#each [{ conference: 'E', label: 'East' }, { conference: 'W', label: 'West' }] as const as { conference, label } (conference)}
+				<a
+					href={resolve(`standings/?${standingsQueryString({ view: query.view, conference })}`)}
+					aria-current={query.conference === conference ? 'page' : undefined}
+				>
+					{label}
+				</a>
+			{/each}
+		</nav>
+	{/if}
+{/snippet}
 
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />
@@ -57,34 +92,24 @@
 	<OldCutoffNotice />
 {:else if ready === null}
 	<p>Loading standings…</p>
-{:else if view === null}
+{:else if sections === null}
+	{#if ready.snapshot !== null}
+		{@render switches()}
+	{/if}
 	<p>Standings for {formatGameDate(cutoffState.cutoff)} aren't available.</p>
 {:else}
 	<h2>Standings · after {formatGameDate(cutoffState.cutoff)}</h2>
-	<nav class="conf">
-		<a
-			href={resolve('standings/?conference=E')}
-			aria-current={conference === 'E' ? 'page' : undefined}
-		>
-			East
-		</a>
-		<a
-			href={resolve('standings/?conference=W')}
-			aria-current={conference === 'W' ? 'page' : undefined}
-		>
-			West
-		</a>
-	</nav>
-	<StandingsTable {view} />
+	{@render switches()}
+	<StandingsTable {sections} />
 {/if}
 
 <style>
-	.conf {
+	.views {
 		display: flex;
 		gap: 1rem;
-		margin: 0.5rem 0 1rem;
+		margin: 0.5rem 0;
 	}
-	.conf a[aria-current='page'] {
+	.views a[aria-current='page'] {
 		font-weight: 700;
 		text-decoration: none;
 	}

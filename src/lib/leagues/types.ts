@@ -57,6 +57,7 @@ export interface StandingsRow {
 	divisionRank: number;
 	conferenceRank: number;
 	wildCardRank: number;
+	leagueRank: number;
 	gamesPlayed: number;
 	wins: number;
 	losses: number;

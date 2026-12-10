@@ -24,6 +24,7 @@ function parseRow(raw: unknown, date: GameDate): StandingsRow | null {
 		divisionRank: raw.divisionSequence,
 		conferenceRank: raw.conferenceSequence,
 		wildCardRank: raw.wildcardSequence,
+		leagueRank: raw.leagueSequence,
 		gamesPlayed: raw.gamesPlayed,
 		wins: raw.wins,
 		losses: raw.losses,
