@@ -35,16 +35,16 @@
 				<tr>
 					<th scope="col" class="rank"><abbr title="Rank">#</abbr></th>
 					<th scope="col" class="team">Team</th>
-					<th scope="col">GP</th>
-					<th scope="col" class="opt">W</th>
-					<th scope="col" class="opt">L</th>
-					<th scope="col" class="opt">OT</th>
-					<th scope="col">PTS</th>
-					<th scope="col">P%</th>
-					<th scope="col" class="opt">RW</th>
-					<th scope="col" class="opt">GD</th>
-					<th scope="col" class="opt">L10</th>
-					<th scope="col" class="opt">STRK</th>
+					<th scope="col" class="num">GP</th>
+					<th scope="col" class="opt num">W</th>
+					<th scope="col" class="opt num">L</th>
+					<th scope="col" class="opt num">OT</th>
+					<th scope="col" class="w-pts">PTS</th>
+					<th scope="col" class="w-pct">P%</th>
+					<th scope="col" class="opt num">RW</th>
+					<th scope="col" class="opt w-gd">GD</th>
+					<th scope="col" class="opt w-l10">L10</th>
+					<th scope="col" class="opt w-strk">STRK</th>
 				</tr>
 			</thead>
 			<tbody>
@@ -75,6 +75,8 @@
 		border-radius: var(--radius-card);
 	}
 	table {
+		/* One unit per body-text size, so the pinned widths follow the compact font. */
+		--u: 1rem;
 		border-collapse: collapse;
 		width: 100%;
 		font-variant-numeric: tabular-nums;
@@ -102,6 +104,29 @@
 	}
 	abbr {
 		text-decoration: none;
+	}
+	/* Every column but Team has a fixed width that fits its widest possible value,
+	   so the columns stay put when the teams (and name lengths) change. */
+	thead .rank {
+		width: calc(var(--u) * 1.25);
+	}
+	thead .num {
+		width: calc(var(--u) * 1.4);
+	}
+	thead .w-pts {
+		width: calc(var(--u) * 2);
+	}
+	thead .w-pct {
+		width: calc(var(--u) * 2.2);
+	}
+	thead .w-gd {
+		width: calc(var(--u) * 2.4);
+	}
+	thead .w-l10 {
+		width: calc(var(--u) * 3);
+	}
+	thead .w-strk {
+		width: calc(var(--u) * 2.8);
 	}
 	.alt {
 		background: var(--color-row-alt);
@@ -138,6 +163,7 @@
 	/* All 12 columns with full names only fit a 40rem-wide container when compact. */
 	@media (max-width: 48rem) {
 		table {
+			--u: 0.875rem;
 			font-size: 0.875rem;
 		}
 		.name {
