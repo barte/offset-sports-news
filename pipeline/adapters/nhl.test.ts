@@ -196,3 +196,33 @@ describe('createNhlAdapter never rejects', () => {
 		await expect(adapter.fetchStandings(FROM)).resolves.toBeNull();
 	});
 });
+
+describe('fetchLogo', () => {
+	const SVG =
+		'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640"><path d="M0 0h1"/></svg>';
+	const URL = 'https://assets.nhle.com/logos/nhl/svg/EDM_light.svg';
+
+	it('requests the NHL asset and returns the SVG', async () => {
+		const { adapter, urls } = setup({ [URL]: SVG });
+		expect(await adapter.fetchLogo('EDM', 'light')).toBe(SVG);
+		expect(urls).toEqual([URL]);
+	});
+
+	it('returns null and logs when the fetch throws', async () => {
+		const { adapter, logs } = setup({ [URL]: new Error('boom') });
+		expect(await adapter.fetchLogo('EDM', 'light')).toBeNull();
+		expect(logs.join('\n')).toContain('EDM');
+	});
+
+	it('returns null and logs when the body is not an SVG', async () => {
+		const { adapter, logs } = setup({ [URL]: '<html>nope</html>' });
+		expect(await adapter.fetchLogo('EDM', 'light')).toBeNull();
+		expect(logs.join('\n')).toContain('EDM');
+	});
+
+	it('returns null without fetching for an invalid abbreviation', async () => {
+		const { adapter, urls } = setup({});
+		expect(await adapter.fetchLogo('../x', 'light')).toBeNull();
+		expect(urls).toEqual([]);
+	});
+});

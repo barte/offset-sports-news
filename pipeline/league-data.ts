@@ -1,6 +1,7 @@
 import type { GameDay } from '../src/lib/core/cutoff';
 import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
+import { isTeamAbbrev, logoPath, type LogoVariant } from '../src/lib/leagues/logos';
 import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
 import {
 	parseDateIndex,
@@ -11,6 +12,7 @@ import type { LeagueAdapter } from './adapters/league';
 import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
+import { isSvgLogo } from './transform/logo';
 
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
@@ -227,6 +229,68 @@ async function writeStandings(
 	}
 }
 
+const LOGO_VARIANTS: readonly LogoVariant[] = ['light', 'dark'];
+
+/** Valid, deduplicated, sorted abbreviations from the newest standings file and all games files. */
+function collectAbbrevs(prefix: string, files: ReadonlyMap<string, string>): string[] {
+	const found = new Set<string>();
+	const standingsRe = new RegExp(`^${prefix}/standings/(\\d{4}-\\d{2}-\\d{2})\\.json$`);
+	const gamesRe = new RegExp(`^${prefix}/games/(\\d{4}-\\d{2}-\\d{2})\\.json$`);
+	let newest: GameDate | null = null;
+	for (const [path, text] of files) {
+		const standingsDate = standingsRe.exec(path)?.[1];
+		if (isGameDate(standingsDate) && (newest === null || standingsDate > newest))
+			newest = standingsDate;
+		const gamesDate = gamesRe.exec(path)?.[1];
+		if (isGameDate(gamesDate)) {
+			const parsed = parseGamesFile(tryParse(text), gamesDate);
+			for (const game of parsed?.games ?? []) {
+				found.add(game.away.abbrev);
+				found.add(game.home.abbrev);
+			}
+		}
+	}
+	if (newest !== null) {
+		const parsed = parseStandingsSnapshot(
+			tryParse(files.get(`${prefix}/standings/${newest}.json`)!),
+			newest
+		);
+		for (const row of parsed?.rows ?? []) found.add(row.teamAbbrev);
+	}
+	return [...found].filter(isTeamAbbrev).sort();
+}
+
+/** A logo is never refetched while a valid previous copy exists. */
+async function writeLogos(
+	adapter: LeagueAdapter,
+	deps: LeagueDeps,
+	files: Map<string, string>
+): Promise<void> {
+	let reused = 0;
+	let fetched = 0;
+	let missing = 0;
+	for (const abbrev of collectAbbrevs(adapter.league.id, files)) {
+		for (const variant of LOGO_VARIANTS) {
+			const path = logoPath(abbrev, variant)!;
+			const previous = await deps.readPrevious(path);
+			if (previous !== null && isSvgLogo(previous)) {
+				files.set(path, previous);
+				reused++;
+				continue;
+			}
+			const logo = await adapter.fetchLogo(abbrev, variant);
+			if (logo === null) {
+				deps.log(`logos: ${abbrev} ${variant} unavailable, skipping`);
+				missing++;
+			} else {
+				files.set(path, logo);
+				fetched++;
+			}
+		}
+	}
+	deps.log(`logos: reused ${reused}, fetched ${fetched}, missing ${missing}`);
+}
+
 /**
  * Schedule, games and standings files for one league, keyed by path relative
  * to the data root. Read errors from deps.readPrevious propagate on purpose.
@@ -244,5 +308,6 @@ export async function buildLeagueFiles(
 	// Games are only served alongside a schedule: without schedule.json the cutoff falls back and no results show.
 	if (written) await writeGames(adapter, deps, files, games, from, to, now);
 	await writeStandings(adapter, deps, files, gameDays, today, now);
+	await writeLogos(adapter, deps, files);
 	return files;
 }

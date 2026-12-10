@@ -70,16 +70,27 @@ function snapshot(date: string): StandingsSnapshot {
 
 interface FakeAdapter extends LeagueAdapter {
 	standingsCalls: string[];
+	logoCalls: string[];
 }
+
+const SVG =
+	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 640"><path d="M0 0h1"/></svg>';
 
 function fakeAdapter(opts: {
 	schedule: LeagueSchedule | null;
 	standings?: (date: string) => StandingsSnapshot | null;
+	logo?: (abbrev: string, variant: string) => string | null;
 }): FakeAdapter {
 	const standingsCalls: string[] = [];
+	const logoCalls: string[] = [];
 	return {
 		league: nhl,
 		standingsCalls,
+		logoCalls,
+		fetchLogo: (abbrev, variant) => {
+			logoCalls.push(`${abbrev}-${variant}`);
+			return Promise.resolve(opts.logo ? opts.logo(abbrev, variant) : SVG);
+		},
 		fetchSchedule: () => Promise.resolve(opts.schedule),
 		fetchStandings: (date) => {
 			standingsCalls.push(date);
@@ -422,5 +433,77 @@ describe('buildLeagueFiles', () => {
 		const deps = fakeDeps({ 'nhl/schedule.json': 'garbage' });
 		await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
 		expect(deps.logged).toContain('schedule: previous schedule.json is invalid, omitting it');
+	});
+});
+
+describe('buildLeagueFiles logos', () => {
+	const logoKeys = (files: Map<string, string>): string[] =>
+		[...files.keys()].filter((k) => k.startsWith('nhl/logos/')).sort();
+
+	it('writes light and dark logos for every team in the newest standings and the games', async () => {
+		const files = await buildLeagueFiles(
+			fakeAdapter({
+				schedule: GOOD_SCHEDULE,
+				standings: (date) => ({
+					date: D(date),
+					rows: [ROW, { ...ROW, teamAbbrev: 'CCC' }]
+				})
+			}),
+			fakeDeps(),
+			NOW
+		);
+		expect(logoKeys(files)).toEqual(
+			['AAA', 'BBB', 'CCC'].flatMap((a) => [`nhl/logos/${a}-dark.svg`, `nhl/logos/${a}-light.svg`])
+		);
+		expect(files.get('nhl/logos/AAA-light.svg')).toBe(SVG);
+	});
+
+	it('reuses a valid previous logo without fetching it', async () => {
+		const prev = '<svg viewBox="0 0 1 1"></svg>';
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
+		const deps = fakeDeps({ 'nhl/logos/AAA-light.svg': prev });
+		const files = await buildLeagueFiles(adapter, deps, NOW);
+		expect(files.get('nhl/logos/AAA-light.svg')).toBe(prev);
+		expect(adapter.logoCalls).not.toContain('AAA-light');
+		expect(adapter.logoCalls).toContain('AAA-dark');
+		expect(deps.logged).toContain('logos: reused 1, fetched 3, missing 0');
+	});
+
+	it('fetches when the previous logo is missing or invalid', async () => {
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
+		const files = await buildLeagueFiles(
+			adapter,
+			fakeDeps({ 'nhl/logos/AAA-light.svg': '<html>404</html>' }),
+			NOW
+		);
+		expect(adapter.logoCalls).toContain('AAA-light');
+		expect(files.get('nhl/logos/AAA-light.svg')).toBe(SVG);
+	});
+
+	it('skips a logo that cannot be fetched, logs it, and still writes everything else', async () => {
+		const deps = fakeDeps();
+		const files = await buildLeagueFiles(
+			fakeAdapter({
+				schedule: GOOD_SCHEDULE,
+				logo: (abbrev, variant) => (abbrev === 'BBB' && variant === 'dark' ? null : SVG)
+			}),
+			deps,
+			NOW
+		);
+		expect(files.has('nhl/logos/BBB-dark.svg')).toBe(false);
+		expect(files.has('nhl/logos/BBB-light.svg')).toBe(true);
+		expect(files.has('nhl/schedule.json')).toBe(true);
+		expect(files.has('nhl/standings/index.json')).toBe(true);
+		expect(deps.logged).toContain('logos: reused 0, fetched 3, missing 1');
+	});
+
+	it('ignores team abbreviations that fail isTeamAbbrev', async () => {
+		const adapter = fakeAdapter({
+			schedule: GOOD_SCHEDULE,
+			standings: (date) => ({ date: D(date), rows: [ROW, { ...ROW, teamAbbrev: '../x' }] })
+		});
+		const files = await buildLeagueFiles(adapter, fakeDeps(), NOW);
+		expect(adapter.logoCalls.some((c) => c.includes('..'))).toBe(false);
+		expect(logoKeys(files)).toHaveLength(4);
 	});
 });
