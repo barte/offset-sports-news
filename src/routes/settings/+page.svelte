@@ -66,7 +66,7 @@
 					checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
 					onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
 				/>
-				{source.name} ({source.lang === 'sv' ? 'Swedish' : 'English'})
+				{source.name}
 			</label>
 		{/each}
 	</div>

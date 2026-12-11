@@ -1,8 +1,9 @@
-import { NHL_SOURCES } from '../src/lib/news/sources';
+import { NHL_SOURCE_IDS, NHL_SOURCES } from '../src/lib/news/sources';
 import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
 import { createNhlAdapter } from './adapters/nhl';
 import { buildLeagueFiles } from './league-data';
+import { keepListedSources } from './transform/listed-sources';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';
 import { sanitizeArticleHtml } from './transform/sanitize';
@@ -120,7 +121,11 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	const nowIso = now.toISOString();
 	const files = new Map<string, string>();
 
-	const previous = await readPreviousArticles(deps);
+	const { kept: previous, dropped } = keepListedSources(
+		await readPreviousArticles(deps),
+		NHL_SOURCE_IDS
+	);
+	if (dropped > 0) deps.log(`dropped ${dropped} previous article(s) from unlisted sources`);
 	const feeds = await fetchFeeds(deps);
 	const fetchedIso = deps.now().toISOString();
 	const incoming = toArticles(deps, feeds, fetchedIso);
