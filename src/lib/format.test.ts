@@ -6,7 +6,9 @@ import {
 	formatGameDate,
 	formatGameTime,
 	formatPointPct,
-	formatSigned
+	formatShortGameDate,
+	formatSigned,
+	finalLabel
 } from './format';
 
 describe('formatGameDate', () => {
@@ -96,5 +98,23 @@ describe('formatGameTime', () => {
 	});
 	it('returns an empty string for an unparseable ISO string', () => {
 		expect(formatGameTime('not a date', 'UTC')).toBe('');
+	});
+});
+
+describe('formatShortGameDate', () => {
+	it.each([
+		['2026-12-09', 'Dec 9'],
+		['2027-01-01', 'Jan 1'],
+		['2026-12-31', 'Dec 31']
+	] as const)('%s → %s', (d, e) => expect(formatShortGameDate(d as GameDate)).toBe(e));
+});
+
+describe('finalLabel', () => {
+	it.each([
+		['REG', 'Final'],
+		['OT', 'Final/OT'],
+		['SO', 'Final/SO']
+	] as const)('labels %s as %s', (end, expected) => {
+		expect(finalLabel(end)).toBe(expected);
 	});
 });

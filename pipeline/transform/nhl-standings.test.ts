@@ -17,6 +17,7 @@ function nhlStandingsRow(overrides: Record<string, unknown> = {}): Record<string
 		leagueSequence: 7,
 		teamAbbrev: { default: 'COL' },
 		teamName: { default: 'Colorado Avalanche' },
+		teamCommonName: { default: 'Avalanche' },
 		gamesPlayed: 30,
 		wins: 20,
 		losses: 5,
@@ -51,6 +52,7 @@ describe('parseNhlStandings', () => {
 		expect(snap.rows[0]).toEqual({
 			teamAbbrev: 'T0',
 			teamName: 'Colorado Avalanche',
+			teamCommonName: 'Avalanche',
 			conference: 'W',
 			conferenceName: 'Western',
 			division: 'C',
@@ -90,6 +92,12 @@ describe('parseNhlStandings', () => {
 	it('rejects a row without leagueSequence', () => {
 		const t = table() as { standings: Record<string, unknown>[] };
 		t.standings[3] = nhlStandingsRow({ leagueSequence: undefined });
+		expect(parseNhlStandings(t, D)).toBeNull();
+	});
+
+	it('returns null when a row has no teamCommonName', () => {
+		const t = table() as { standings: Record<string, unknown>[] };
+		t.standings[2] = nhlStandingsRow({ teamCommonName: undefined });
 		expect(parseNhlStandings(t, D)).toBeNull();
 	});
 

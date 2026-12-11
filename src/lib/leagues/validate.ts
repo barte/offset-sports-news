@@ -60,6 +60,7 @@ export function isStandingsRow(value: unknown): value is StandingsRow {
 	return (
 		isNonEmptyString(value.teamAbbrev) &&
 		isNonEmptyString(value.teamName) &&
+		isNonEmptyString(value.teamCommonName) &&
 		isNonEmptyString(value.conference) &&
 		isNonEmptyString(value.conferenceName) &&
 		isNonEmptyString(value.division) &&

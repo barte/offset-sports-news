@@ -5,9 +5,18 @@
 	import { NHL_SOURCES } from '../../lib/news/sources';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
+	import { getThemeContext } from '../../lib/settings/theme-state.svelte';
+	import type { ThemeChoice } from '../../lib/core/theme';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
+	const theme = getThemeContext();
+
+	const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
+		{ value: 'system', label: 'System' },
+		{ value: 'light', label: 'Light' },
+		{ value: 'dark', label: 'Dark' }
+	];
 
 	function saveCutoff(date: GameDate): void {
 		settings.setCutoff(nhl.id, date);
@@ -15,35 +24,152 @@
 </script>
 
 <h1>Settings</h1>
-<h2>{nhl.name} spoiler cutoff</h2>
-<p>You only see news, results and standings from before the first game of the next game day.</p>
-<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff} />
-<p>
-	<button type="button" onclick={() => settings.clearCutoff(nhl.id)}>Clear cutoff</button>
-</p>
 
-<fieldset>
-	<legend>Sources</legend>
-	{#each NHL_SOURCES as source (source.id)}
-		<label>
-			<input
-				type="checkbox"
-				checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
-				onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
-			/>
-			{source.name} ({source.lang === 'sv' ? 'Swedish' : 'English'})
-		</label>
-	{/each}
+<section class="card">
+	<h2 class="card-head">Spoiler cutoff</h2>
+	<p>
+		You only see {nhl.name} news, results and standings from before the first game of the next game day.
+	</p>
+	<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff} />
+	<p class="clear">
+		<button type="button" class="outline" onclick={() => settings.clearCutoff(nhl.id)}>
+			Clear cutoff
+		</button>
+	</p>
+</section>
+
+<fieldset class="card">
+	<legend class="card-legend"><h2 class="card-head">Theme</h2></legend>
+	<div class="segmented">
+		{#each THEME_OPTIONS as option (option.value)}
+			<label>
+				<input
+					type="radio"
+					name="theme"
+					value={option.value}
+					checked={theme.choice === option.value}
+					onchange={() => theme.setChoice(option.value)}
+				/>
+				<span>{option.label}</span>
+			</label>
+		{/each}
+	</div>
+</fieldset>
+
+<fieldset class="card">
+	<legend class="card-legend"><h2 class="card-head">Sources</h2></legend>
+	<div class="sources">
+		{#each NHL_SOURCES as source (source.id)}
+			<label>
+				<input
+					type="checkbox"
+					checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
+					onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
+				/>
+				{source.name} ({source.lang === 'sv' ? 'Swedish' : 'English'})
+			</label>
+		{/each}
+	</div>
 </fieldset>
 
 <style>
-	label {
-		display: block;
-		padding: 0.25rem 0;
+	h1 {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 2rem;
+		line-height: 1.15;
+		margin: 0 0 var(--space-3);
+		color: var(--color-heading);
 	}
-
-	button {
+	.card {
+		display: flow-root;
+		max-width: var(--measure);
+		min-width: 0;
+		margin: 0 0 var(--space-4);
+		padding: var(--space-4);
+		background: var(--color-card);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-card);
+	}
+	.card p {
+		margin: 0 0 var(--space-3);
+		color: var(--color-muted);
+	}
+	.card-legend {
+		float: left;
+		width: 100%;
+		margin: 0;
+		padding: 0;
+	}
+	.card-legend + * {
+		clear: both;
+	}
+	.card-head {
+		margin: 0 0 var(--space-3);
+		padding-bottom: var(--space-1);
+		border-bottom: 2px solid var(--color-accent);
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.125rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--color-heading);
+	}
+	.card .clear {
+		margin: var(--space-2) 0 0;
+	}
+	.outline {
 		font: inherit;
-		padding: 0.5rem;
+		font-weight: 700;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-button);
+		border-radius: var(--radius-card);
+		background: transparent;
+		color: var(--color-accent-text);
+		cursor: pointer;
+	}
+	.segmented {
+		display: inline-flex;
+		max-width: 100%;
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-card);
+		overflow: hidden;
+	}
+	.segmented label {
+		position: relative;
+		display: block;
+		padding: 0;
+	}
+	.segmented label + label {
+		border-left: 1px solid var(--color-line);
+	}
+	.segmented input {
+		position: absolute;
+		inset: 0;
+		margin: 0;
+		opacity: 0;
+		cursor: pointer;
+	}
+	.segmented span {
+		display: block;
+		padding: var(--space-2) var(--space-4);
+		font-weight: 600;
+		color: var(--color-text);
+	}
+	.segmented input:checked + span {
+		background: var(--color-button);
+		color: #fff;
+	}
+	.segmented input:focus-visible + span {
+		/* Inset double ring: contrasts with both the checked and unchecked state, and is not clipped. */
+		outline: 2px solid transparent;
+		outline-offset: -4px;
+		box-shadow:
+			inset 0 0 0 2px var(--color-card),
+			inset 0 0 0 4px var(--color-heading);
+	}
+	.sources label {
+		display: block;
+		padding: var(--space-1) 0;
 	}
 </style>

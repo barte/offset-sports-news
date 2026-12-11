@@ -1,4 +1,5 @@
 import { parseSettings, serializeSettings, type Settings } from '../core/settings';
+import { THEME_KEY, parseThemeChoice, type ThemeChoice } from '../core/theme';
 
 export const SETTINGS_KEY = 'offset-sports-news:settings';
 
@@ -52,4 +53,27 @@ export function onSettingsChanged(
 	};
 	target.addEventListener('storage', listener);
 	return () => target.removeEventListener('storage', listener);
+}
+
+/** Reads the stored theme choice. Never throws; anything missing or unreadable is `'system'`. */
+export function readThemeChoice(getStorage: () => Storage | null): ThemeChoice {
+	try {
+		const storage = getStorage();
+		if (!storage) return 'system';
+		return parseThemeChoice(storage.getItem(THEME_KEY));
+	} catch {
+		return 'system';
+	}
+}
+
+/** Stores the theme choice. Returns `false` on any failure. */
+export function writeThemeChoice(getStorage: () => Storage | null, choice: ThemeChoice): boolean {
+	try {
+		const storage = getStorage();
+		if (!storage) return false;
+		storage.setItem(THEME_KEY, choice);
+		return true;
+	} catch {
+		return false;
+	}
 }

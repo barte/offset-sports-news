@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { parseSettings, type Settings } from '../core/settings';
+import { THEME_KEY } from '../core/theme';
 import {
 	SETTINGS_KEY,
 	onSettingsChanged,
 	onSettingsRefresh,
 	readSettings,
-	writeSettings
+	readThemeChoice,
+	writeSettings,
+	writeThemeChoice
 } from './storage';
 
 const valid =
@@ -101,5 +104,34 @@ describe('onSettingsRefresh', () => {
 		off();
 		target.dispatchEvent(new Event('pageshow'));
 		expect(calls).toBe(2);
+	});
+});
+
+describe('theme choice storage', () => {
+	it('reads the stored choice', () =>
+		expect(readThemeChoice(() => fakeStorage({ [THEME_KEY]: 'dark' }))).toBe('dark'));
+	it('falls back to system for a missing key', () =>
+		expect(readThemeChoice(() => fakeStorage({}))).toBe('system'));
+	it('falls back to system for garbage', () =>
+		expect(readThemeChoice(() => fakeStorage({ [THEME_KEY]: 'purple' }))).toBe('system'));
+	it('falls back to system when storage is missing', () =>
+		expect(readThemeChoice(() => null)).toBe('system'));
+	it('falls back to system when reading throws', () =>
+		expect(
+			readThemeChoice(() => {
+				throw new Error('blocked');
+			})
+		).toBe('system'));
+	it('writes the raw choice and reports success', () => {
+		const st = fakeStorage({});
+		expect(writeThemeChoice(() => st, 'light')).toBe(true);
+		expect(st.getItem(THEME_KEY)).toBe('light');
+	});
+	it('reports failure when writing throws', () => {
+		const st = fakeStorage({});
+		st.setItem = () => {
+			throw new Error('quota');
+		};
+		expect(writeThemeChoice(() => st, 'dark')).toBe(false);
 	});
 });

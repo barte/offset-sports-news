@@ -1,44 +1,55 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatGameDate } from '../format';
+	import { formatGameDate, formatShortGameDate } from '../format';
 	import { getCutoffContext } from '../settings/cutoff-state.svelte';
+	import StepButton from './StepButton.svelte';
 
 	const cutoffState = getCutoffContext();
-
-	// Ignore repeated clicks (double click, held Enter): one click moves one game day.
-	function onStep(event: MouseEvent): void {
-		if (event.detail > 1) return;
-		cutoffState.stepForward();
-	}
 </script>
 
 {#if cutoffState.cutoff !== null}
 	<div class="banner">
-		<span>
-			Watched through {formatGameDate(cutoffState.cutoff)}
-			<a href={resolve('/settings')}>Change</a>
-		</span>
-		{#if cutoffState.stepTarget !== null}
-			<button type="button" onclick={onStep}>
-				I've watched {formatGameDate(cutoffState.stepTarget)} →
-			</button>
-		{/if}
+		<div class="inner">
+			<span class="full">
+				Watched through <strong>{formatGameDate(cutoffState.cutoff)}</strong> ·
+				<a href={resolve('/settings')}>Change</a>
+			</span>
+			<span class="short">
+				Watched through <strong>{formatShortGameDate(cutoffState.cutoff)}</strong>
+			</span>
+			<span class="full"><StepButton /></span>
+			<span class="short"><StepButton short /></span>
+		</div>
 	</div>
 {/if}
 
 <style>
 	.banner {
-		display: flex;
-		flex-wrap: wrap;
-		align-items: center;
-		justify-content: space-between;
-		gap: 0.5rem 1rem;
-		padding: 0.5rem 1rem;
-		background: #eef;
+		background: var(--color-card);
+		border-bottom: 1px solid var(--color-line);
 	}
 
-	button {
-		font: inherit;
-		padding: 0.25rem 0.5rem;
+	.inner {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--space-2) var(--space-4);
+		max-width: var(--container);
+		margin: 0 auto;
+		padding: var(--space-2) var(--space-4);
+		box-sizing: border-box;
+	}
+
+	.short {
+		display: none;
+	}
+
+	@media (max-width: 40rem) {
+		.full {
+			display: none;
+		}
+		.short {
+			display: inline;
+		}
 	}
 </style>

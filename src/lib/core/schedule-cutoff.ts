@@ -33,6 +33,11 @@ function validSchedule(
 	return { from, to, gameDays: gameDays as GameDay[] };
 }
 
+/** The game days of an untrusted schedule, or null unless the whole schedule is well-formed. */
+export function validGameDays(schedule: unknown): GameDay[] | null {
+	return validSchedule(schedule)?.gameDays ?? null;
+}
+
 /**
  * Cutoff ({ instant, nextGameDate }) for game date D using a stored schedule. The schedule is used
  * only when it is fully well-formed and D lies inside its coverage
