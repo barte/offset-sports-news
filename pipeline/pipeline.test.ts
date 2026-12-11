@@ -305,7 +305,7 @@ describe('runPipeline', () => {
 		const out = await runPipeline(deps);
 		const day = JSON.parse(out.files.get('nhl/news/2026-12-02.json')!) as Article[];
 		expect(day).toEqual([PREV_ARTICLE]);
-		expect(deps.logged.some((m) => m.includes('1') && m.includes('unlisted'))).toBe(true);
+		expect(deps.logged).toContain('dropped 1 previous article(s) from unlisted sources');
 	});
 
 	it('removes a day whose previous articles all came from unlisted sources', async () => {
