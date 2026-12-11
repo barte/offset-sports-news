@@ -38,7 +38,8 @@ class Scanner {
 		const match = NUMBER.exec(this.text);
 		if (match === null) return null;
 		this.#pos += match[0].length;
-		return Number(match[0]);
+		const value = Number(match[0]);
+		return Number.isFinite(value) ? value : null;
 	}
 
 	/** Arc flags are single 0/1 characters and may be packed without separators. */
@@ -61,18 +62,18 @@ class Scanner {
 	}
 }
 
-/** Parameters t in (0, 1) where a*t² + b*t + c = 0. */
+/**
+ * Parameters t in (0, 1) where a*t² + b*t + c = 0. Uses the cancellation-free
+ * form (roots q/a and c/q), which stays accurate when a is a tiny float
+ * residue and degrades to the linear root -c/b when a is 0.
+ */
 function rootsInUnit(a: number, b: number, c: number): number[] {
+	const disc = b * b - 4 * a * c;
+	if (disc < 0) return [];
+	const q = -0.5 * (b + (b < 0 ? -1 : 1) * Math.sqrt(disc));
 	const roots: number[] = [];
-	if (Math.abs(a) < 1e-12) {
-		if (Math.abs(b) > 1e-12) roots.push(-c / b);
-	} else {
-		const disc = b * b - 4 * a * c;
-		if (disc >= 0) {
-			const sq = Math.sqrt(disc);
-			roots.push((-b + sq) / (2 * a), (-b - sq) / (2 * a));
-		}
-	}
+	if (a !== 0) roots.push(q / a);
+	if (q !== 0) roots.push(c / q);
 	return roots.filter((t) => t > 0 && t < 1);
 }
 
@@ -298,22 +299,37 @@ export function pathBounds(d: string): Box | null {
 
 const floorTenth = (v: number): number => Math.floor(v * 10 + 1e-6) / 10;
 const ceilTenth = (v: number): number => Math.ceil(v * 10 - 1e-6) / 10;
-const tenth = (v: number): string => String(Math.round(v * 10) / 10);
+/** Drops float noise from a value that is already rounded (or taken from the input). */
+const clean = (v: number): string => String(Number(v.toFixed(4)));
+
+/**
+ * Anything that can move, clip or resize what a path draws, or that the simple
+ * scan below could misread: when one appears, the logo is left as it is.
+ */
+const UNSUPPORTED =
+	/<!--|<!\[CDATA|transform|style|stroke|filter|clip|mask|marker|preserveAspectRatio|<\/?(?!svg\b|path\b)[a-zA-Z]/i;
 
 /** Margin around the artwork, as a share of its longer side. */
 const CROP_MARGIN = 0.03;
 
 /**
  * Crops a logo's viewBox to its artwork, so a small rendering shows the mark
- * instead of empty canvas. Handles only plain filled paths; anything else
- * (other elements, transforms, strokes, unreadable data) is returned unchanged.
+ * instead of empty canvas. Handles only one root <svg> holding plain filled
+ * paths; anything else (nested svg, other elements, transforms, styles,
+ * strokes, clipping, comments, unreadable data) is returned unchanged. The
+ * crop never extends beyond the original viewBox.
  */
 export function cropLogo(svg: string): string {
+	if ((svg.match(/<svg\b/g) ?? []).length !== 1 || UNSUPPORTED.test(svg)) return svg;
 	const root = /<svg\b[^>]*>/.exec(svg);
-	if (root === null || !/\sviewBox="[^"]*"/.test(root[0])) return svg;
-	const elements = svg.match(/<[a-zA-Z][^\s/>]*/g) ?? [];
-	if (elements.some((tag) => tag !== '<svg' && tag !== '<path')) return svg;
-	if (/\btransform=|\bstroke/i.test(svg)) return svg;
+	const original = root === null ? null : /\sviewBox="([^"]*)"/.exec(root[0]);
+	if (root === null || original === null) return svg;
+	const canvas = original[1]
+		.trim()
+		.split(/[\s,]+/)
+		.map(Number);
+	if (canvas.length !== 4 || !canvas.every(Number.isFinite) || !(canvas[2] > 0 && canvas[3] > 0))
+		return svg;
 	const paths = svg.match(/<path\b[^>]*>/g) ?? [];
 	if (paths.length === 0) return svg;
 
@@ -332,11 +348,13 @@ export function cropLogo(svg: string): string {
 	if (!(width > 0 && height > 0)) return svg;
 
 	const margin = CROP_MARGIN * Math.max(width, height);
-	const x0 = floorTenth(box.minX - margin);
-	const y0 = floorTenth(box.minY - margin);
-	const x1 = ceilTenth(box.maxX + margin);
-	const y1 = ceilTenth(box.maxY + margin);
-	const viewBox = `${tenth(x0)} ${tenth(y0)} ${tenth(x1 - x0)} ${tenth(y1 - y0)}`;
+	const [cx, cy, cw, ch] = canvas;
+	const x0 = Math.max(cx, floorTenth(box.minX - margin));
+	const y0 = Math.max(cy, floorTenth(box.minY - margin));
+	const x1 = Math.min(cx + cw, ceilTenth(box.maxX + margin));
+	const y1 = Math.min(cy + ch, ceilTenth(box.maxY + margin));
+	if (!(x1 > x0 && y1 > y0)) return svg;
+	const viewBox = `${clean(x0)} ${clean(y0)} ${clean(x1 - x0)} ${clean(y1 - y0)}`;
 	const croppedRoot = root[0].replace(/(\s)viewBox="[^"]*"/, `$1viewBox="${viewBox}"`);
 	return svg.slice(0, root.index) + croppedRoot + svg.slice(root.index + root[0].length);
 }
