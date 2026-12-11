@@ -105,10 +105,11 @@
 	abbr {
 		text-decoration: none;
 	}
-	/* Every column but Team has a fixed width that fits its widest possible value,
-	   so the columns stay put when the teams (and name lengths) change. */
+	/* Every column but Team has a fixed width that fits its widest realistic value
+	   (rank 32, P% 1.000, L10 10-0-0, GD +128, STRK OT10), so the columns stay put
+	   when the teams, name lengths and numbers change. */
 	thead .rank {
-		width: calc(var(--u) * 1.25);
+		width: calc(var(--u) * 1.35);
 	}
 	thead .num {
 		width: calc(var(--u) * 1.4);
@@ -117,13 +118,13 @@
 		width: calc(var(--u) * 2);
 	}
 	thead .w-pct {
-		width: calc(var(--u) * 2.2);
+		width: calc(var(--u) * 2.9);
 	}
 	thead .w-gd {
-		width: calc(var(--u) * 2.4);
+		width: calc(var(--u) * 2.6);
 	}
 	thead .w-l10 {
-		width: calc(var(--u) * 3);
+		width: calc(var(--u) * 3.5);
 	}
 	thead .w-strk {
 		width: calc(var(--u) * 2.8);
@@ -172,6 +173,14 @@
 		th,
 		td {
 			padding-inline: var(--space-1);
+		}
+	}
+	/* The narrowest phones: at 14px the pinned columns leave Team too little room
+	   for its longest word, so everything scales down together. */
+	@media (max-width: 22.5rem) {
+		table {
+			--u: 0.8125rem;
+			font-size: 0.8125rem;
 		}
 	}
 	@media (max-width: 40rem) {
