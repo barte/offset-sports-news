@@ -116,7 +116,7 @@
 		<p>News data isn't available right now.</p>
 	{:else}
 		<p class="window">{windowText}</p>
-		<NewsList groups={paged.groups} />
+		<NewsList groups={paged.groups} page={paged.page} />
 		<NewsPager page={paged.page} pageCount={paged.pageCount} />
 	{/if}
 {/if}
