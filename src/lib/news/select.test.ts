@@ -62,17 +62,27 @@ describe('daysToLoad', () => {
 describe('selectVisibleArticles', () => {
 	it('shows only articles strictly before the cutoff, newest first', () =>
 		expect(
-			selectVisibleArticles([BEFORE_DFO, AT_CUTOFF, AFTER, BEFORE_YAHOO_LATER], cutoff, [], LISTED).map(
-				(a) => a.id
-			)
+			selectVisibleArticles(
+				[BEFORE_DFO, AT_CUTOFF, AFTER, BEFORE_YAHOO_LATER],
+				cutoff,
+				[],
+				LISTED
+			).map((a) => a.id)
 		).toEqual([BEFORE_YAHOO_LATER.id, BEFORE_DFO.id]));
 	it('respects disabled sources', () =>
 		expect(
-			selectVisibleArticles([BEFORE_DFO, BEFORE_YAHOO_LATER], cutoff, ['yahoo'], LISTED).map((a) => a.id)
+			selectVisibleArticles([BEFORE_DFO, BEFORE_YAHOO_LATER], cutoff, ['yahoo'], LISTED).map(
+				(a) => a.id
+			)
 		).toEqual([BEFORE_DFO.id]));
 	it('uses the effective timestamp, so a late firstSeen hides the article', () =>
 		expect(
-			selectVisibleArticles([{ ...BEFORE_DFO, firstSeen: '2026-12-03T01:00:00.000Z' }], cutoff, [], LISTED)
+			selectVisibleArticles(
+				[{ ...BEFORE_DFO, firstSeen: '2026-12-03T01:00:00.000Z' }],
+				cutoff,
+				[],
+				LISTED
+			)
 		).toEqual([]));
 	it('skips malformed elements without throwing', () => {
 		const bad = { id: 'x' } as unknown as Article;
@@ -83,9 +93,12 @@ describe('selectVisibleArticles', () => {
 	it('breaks timestamp ties by id ascending', () => {
 		const t = '2026-12-02T20:00:00.000Z';
 		expect(
-			selectVisibleArticles([article('z', 'yahoo', t), article('m', 'yahoo', t)], cutoff, [], LISTED).map(
-				(a) => a.id
-			)
+			selectVisibleArticles(
+				[article('z', 'yahoo', t), article('m', 'yahoo', t)],
+				cutoff,
+				[],
+				LISTED
+			).map((a) => a.id)
 		).toEqual(['m', 'z']);
 	});
 	it('returns a duplicate id once, keeping the first occurrence', () => {
@@ -118,9 +131,9 @@ describe('selectVisibleArticles edge cases', () => {
 		expect(selectVisibleArticles([BEFORE_DFO], new Date('x'), [], LISTED)).toEqual([]));
 	it('skips null, number, string and array elements without throwing', () => {
 		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
-		expect(selectVisibleArticles([...junk, BEFORE_DFO], cutoff, [], LISTED).map((a) => a.id)).toEqual([
-			BEFORE_DFO.id
-		]);
+		expect(
+			selectVisibleArticles([...junk, BEFORE_DFO], cutoff, [], LISTED).map((a) => a.id)
+		).toEqual([BEFORE_DFO.id]);
 	});
 });
 
@@ -140,10 +153,9 @@ describe('selectVisibleArticles order', () => {
 			published: '2026-12-02T12:00:00.000Z',
 			firstSeen: '2026-12-02T12:05:00.000Z'
 		};
-		expect(selectVisibleArticles([backfilled, fresh], cutoff, [], LISTED).map((a) => a.id)).toEqual([
-			'f',
-			'b'
-		]);
+		expect(selectVisibleArticles([backfilled, fresh], cutoff, [], LISTED).map((a) => a.id)).toEqual(
+			['f', 'b']
+		);
 	});
 
 	it('still filters by the effective timestamp', () => {
@@ -169,7 +181,9 @@ describe('findReadableArticle', () => {
 	it('skips null, number, string and array elements without throwing', () => {
 		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
 		expect(findReadableArticle(junk, BEFORE_DFO.id, cutoff, LISTED)).toBeNull();
-		expect(findReadableArticle([...junk, BEFORE_DFO], BEFORE_DFO.id, cutoff, LISTED)).toEqual(BEFORE_DFO);
+		expect(findReadableArticle([...junk, BEFORE_DFO], BEFORE_DFO.id, cutoff, LISTED)).toEqual(
+			BEFORE_DFO
+		);
 	});
 
 	it('refuses an article after the cutoff even by direct id', () =>
