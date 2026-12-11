@@ -12,6 +12,7 @@
 	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/news/load';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
+	import { NHL_SOURCE_IDS } from '../lib/news/sources';
 	import type { Article } from '../lib/news/types';
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
 	import { getCutoffContext } from '../lib/settings/cutoff-state.svelte';
@@ -39,7 +40,12 @@
 	const visible = $derived(
 		cutoffInstant === null
 			? []
-			: selectVisibleArticles(loaded, cutoffInstant, settings.current?.disabledSources ?? [])
+			: selectVisibleArticles(
+					loaded,
+					cutoffInstant,
+					settings.current?.disabledSources ?? [],
+					NHL_SOURCE_IDS
+				)
 	);
 
 	const groups = $derived(

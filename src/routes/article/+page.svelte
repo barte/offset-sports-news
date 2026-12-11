@@ -6,7 +6,7 @@
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { findReadableArticle } from '../../lib/news/select';
-	import { NHL_SOURCES } from '../../lib/news/sources';
+	import { NHL_SOURCE_IDS, NHL_SOURCES } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
@@ -29,7 +29,7 @@
 	const article = $derived<Article | null>(
 		cutoffInstant === null || invalidQuery || loading || id === null
 			? null
-			: findReadableArticle(articles as Article[], id, cutoffInstant)
+			: findReadableArticle(articles as Article[], id, cutoffInstant, NHL_SOURCE_IDS)
 	);
 
 	const sourceName = $derived(

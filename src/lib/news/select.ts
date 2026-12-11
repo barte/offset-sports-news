@@ -29,11 +29,13 @@ function articleVisible(article: Article, cutoffInstant: Date): boolean {
  * Visible articles (effective timestamp strictly before the cutoff), sorted by the shown publish
  * time, newest first, ties by id ascending. An unparseable publish time sorts by the effective timestamp.
  * Elements failing isArticle are skipped; a repeated id keeps its first occurrence.
+ * Articles from disabled sources, or from sources not in listedSources, are skipped.
  */
 export function selectVisibleArticles(
 	articles: readonly Article[],
 	cutoffInstant: Date,
-	disabledSources: readonly string[]
+	disabledSources: readonly string[],
+	listedSources: readonly string[]
 ): Article[] {
 	const seen = new Set<string>();
 	const entries: { article: Article; time: number }[] = [];
@@ -42,6 +44,7 @@ export function selectVisibleArticles(
 		if (seen.has(candidate.id)) continue;
 		seen.add(candidate.id);
 		if (disabledSources.includes(candidate.sourceId)) continue;
+		if (!listedSources.includes(candidate.sourceId)) continue;
 		const timestamp = effectiveTimestamp(candidate);
 		if (!isVisible(timestamp, cutoffInstant) || timestamp === null) continue;
 		const published = parseInstant(candidate.published);
@@ -59,14 +62,16 @@ export function selectVisibleArticles(
 	return entries.map((entry) => entry.article);
 }
 
-/** The article with this id, only if it is visible before the cutoff. */
+/** The article with this id, only if its source is listed and it is visible before the cutoff. */
 export function findReadableArticle(
 	articles: readonly Article[],
 	id: string,
-	cutoffInstant: Date
+	cutoffInstant: Date,
+	listedSources: readonly string[]
 ): Article | null {
 	for (const candidate of articles as readonly unknown[]) {
 		if (!isArticle(candidate) || candidate.id !== id) continue;
+		if (!listedSources.includes(candidate.sourceId)) return null;
 		return articleVisible(candidate, cutoffInstant) ? candidate : null;
 	}
 	return null;
