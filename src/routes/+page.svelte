@@ -1,9 +1,15 @@
 <script lang="ts">
+	import { tick } from 'svelte';
+	import { goto, snapshot } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page as appPage } from '$app/state';
 	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
+	import NewsPager from '../lib/components/NewsPager.svelte';
 	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
+	import type { GameDate } from '../lib/core/game-date';
 	import { isOlderThanWindow } from '../lib/core/games';
 	import { validGameDays } from '../lib/core/schedule-cutoff';
 	import { nhl } from '../lib/leagues/nhl';
@@ -11,6 +17,14 @@
 	import { dataUrl } from '../lib/news/data-url';
 	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/news/load';
+	import {
+		NEWS_PAGE_SIZE,
+		pageOfGroups,
+		parsePageParam,
+		restoreAction,
+		shouldResetPage,
+		type PageMemory
+	} from '../lib/news/paging';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
 	import { NHL_SOURCE_IDS } from '../lib/news/sources';
 	import type { Article } from '../lib/news/types';
@@ -51,6 +65,41 @@
 	const groups = $derived(
 		groupByGameDay(visible, validGameDays(cutoffState.schedule), nhl.timeZone)
 	);
+
+	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
+	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
+
+	function goToPageOne(): void {
+		void goto(resolve('/'), { replace: true, reset: false });
+	}
+
+	// A cutoff change goes back to page 1. The first run only records the cutoff, so
+	// arriving with ?page=N (including Back from an article) keeps that page.
+	let seenCutoff: GameDate | null | undefined = undefined;
+	$effect(() => {
+		const cutoff = cutoffState.cutoff;
+		if (shouldResetPage(seenCutoff, cutoff, appPage.url.searchParams.has('page'))) goToPageOne();
+		seenCutoff = cutoff;
+	});
+
+	// Each history entry remembers the cutoff and scroll position it was left with. Coming
+	// back with the same cutoff scrolls there once the list has loaded (the browser's own
+	// restore runs while "Loading news…" is shown); a cutoff changed meanwhile means page 1.
+	let pendingScroll = $state<number | null>(null);
+	snapshot<PageMemory>({
+		capture: () => ({ cutoff: cutoffState.cutoff, scrollY: window.scrollY }),
+		restore: (saved) => {
+			const action = restoreAction(saved, cutoffState.cutoff, appPage.url.searchParams.has('page'));
+			if (action.kind === 'reset') goToPageOne();
+			else if (action.kind === 'scroll') pendingScroll = action.y;
+		}
+	});
+	$effect(() => {
+		if (pendingScroll === null || status === 'loading') return;
+		const y = pendingScroll;
+		pendingScroll = null;
+		if (status === 'ready') void tick().then(() => window.scrollTo(0, y));
+	});
 
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
@@ -96,7 +145,8 @@
 		<p>News data isn't available right now.</p>
 	{:else}
 		<p class="window">{windowText}</p>
-		<NewsList {groups} />
+		<NewsList groups={paged.groups} page={paged.page} />
+		<NewsPager page={paged.page} pageCount={paged.pageCount} />
 	{/if}
 {/if}
 
