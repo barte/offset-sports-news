@@ -290,6 +290,65 @@ describe('runPipeline', () => {
 		expect(deps.logged.some((m) => m.includes('../../etc/passwd'))).toBe(true);
 	});
 
+	it('drops previous articles from unlisted sources and logs how many', async () => {
+		const deps = fakeDeps({
+			feeds: {},
+			scheduleOk: true,
+			previousFiles: {
+				'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] }),
+				'nhl/news/2026-12-02.json': JSON.stringify([
+					PREV_ARTICLE,
+					{ ...PREV_ARTICLE, id: 'gone-1', sourceId: 'retired-source' }
+				])
+			}
+		});
+		const out = await runPipeline(deps);
+		const day = JSON.parse(out.files.get('nhl/news/2026-12-02.json')!) as Article[];
+		expect(day).toEqual([PREV_ARTICLE]);
+		expect(deps.logged.some((m) => m.includes('1') && m.includes('unlisted'))).toBe(true);
+	});
+
+	it('removes a day whose previous articles all came from unlisted sources', async () => {
+		const out = await runPipeline(
+			fakeDeps({
+				feeds: {},
+				scheduleOk: true,
+				previousFiles: {
+					'nhl/news/index.json': JSON.stringify({
+						generatedAt: 'x',
+						days: ['2026-12-01', '2026-12-02']
+					}),
+					'nhl/news/2026-12-01.json': JSON.stringify([
+						{
+							...PREV_ARTICLE,
+							id: 'gone-2',
+							sourceId: 'retired-source',
+							published: '2026-12-01T15:00:00.000Z',
+							firstSeen: '2026-12-01T16:00:00.000Z'
+						}
+					]),
+					'nhl/news/2026-12-02.json': JSON.stringify([PREV_ARTICLE])
+				}
+			})
+		);
+		expect(out.files.has('nhl/news/2026-12-01.json')).toBe(false);
+		const index = JSON.parse(out.files.get('nhl/news/index.json')!) as NewsIndex;
+		expect(index.days).toEqual(['2026-12-02']);
+	});
+
+	it('logs nothing about unlisted sources when every previous article is listed', async () => {
+		const deps = fakeDeps({
+			feeds: {},
+			scheduleOk: true,
+			previousFiles: {
+				'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] }),
+				'nhl/news/2026-12-02.json': JSON.stringify([PREV_ARTICLE])
+			}
+		});
+		await runPipeline(deps);
+		expect(deps.logged.some((m) => m.includes('unlisted'))).toBe(false);
+	});
+
 	it('rejects when reading the previous index throws', async () => {
 		const deps = fakeDeps({ feeds: { dailyfaceoff: ONE_ITEM_RSS }, scheduleOk: true });
 		deps.readPrevious = (path) => Promise.reject(new Error(`network down reading ${path}`));

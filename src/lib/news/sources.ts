@@ -42,3 +42,6 @@ export const NHL_SOURCES: readonly NewsSource[] = [
 		nhlRule: { kind: 'linkPathContains', text: '/nhl/' }
 	}
 ];
+
+/** The ids of every listed source; articles from any other source are never shown. */
+export const NHL_SOURCE_IDS: readonly string[] = NHL_SOURCES.map((source) => source.id);
