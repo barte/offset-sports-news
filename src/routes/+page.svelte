@@ -1,9 +1,14 @@
 <script lang="ts">
+	import { goto } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { page as appPage } from '$app/state';
 	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
+	import NewsPager from '../lib/components/NewsPager.svelte';
 	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
+	import type { GameDate } from '../lib/core/game-date';
 	import { isOlderThanWindow } from '../lib/core/games';
 	import { validGameDays } from '../lib/core/schedule-cutoff';
 	import { nhl } from '../lib/leagues/nhl';
@@ -11,6 +16,7 @@
 	import { dataUrl } from '../lib/news/data-url';
 	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/news/load';
+	import { NEWS_PAGE_SIZE, pageOfGroups, parsePageParam } from '../lib/news/paging';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
 	import { NHL_SOURCE_IDS } from '../lib/news/sources';
 	import type { Article } from '../lib/news/types';
@@ -51,6 +57,20 @@
 	const groups = $derived(
 		groupByGameDay(visible, validGameDays(cutoffState.schedule), nhl.timeZone)
 	);
+
+	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
+	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
+
+	// A cutoff change goes back to page 1. The first run only records the cutoff, so
+	// arriving with ?page=N (including Back from an article) keeps that page.
+	let seenCutoff: GameDate | null | undefined = undefined;
+	$effect(() => {
+		const cutoff = cutoffState.cutoff;
+		if (seenCutoff !== undefined && cutoff !== seenCutoff && appPage.url.searchParams.has('page')) {
+			void goto(resolve('/'), { replace: true, reset: false });
+		}
+		seenCutoff = cutoff;
+	});
 
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
@@ -96,7 +116,8 @@
 		<p>News data isn't available right now.</p>
 	{:else}
 		<p class="window">{windowText}</p>
-		<NewsList {groups} />
+		<NewsList groups={paged.groups} />
+		<NewsPager page={paged.page} pageCount={paged.pageCount} />
 	{/if}
 {/if}
 
