@@ -7,6 +7,7 @@ function row(overrides: Partial<StandingsRow>): StandingsRow {
 	return {
 		teamAbbrev: 'AAA',
 		teamName: 'Team',
+		teamCommonName: 'Team',
 		conference: 'E',
 		conferenceName: 'Eastern',
 		division: 'A',

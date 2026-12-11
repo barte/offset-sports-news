@@ -38,6 +38,7 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 - **Sources:** the RSS feeds listed in `src/lib/news/sources.ts` and the NHL schedule and standings APIs (`api-web.nhle.com`). Only the pipeline calls them, never the browser.
 - **Previous state:** each run reads the previously deployed data from the live site (`--previous` defaults to `static/data`), keeps the first version it saw of each article, and drops articles older than 30 days.
 - **League data:** the NHL schedule is written to `static/data/nhl/schedule.json`. Game results are written to `nhl/games/<YYYY-MM-DD>.json` and standings to `nhl/standings/<YYYY-MM-DD>.json`, one file per game date (results) or calendar day (standings). The games and the standings each have an `index.json` that lists their dates (`schedule.json` has none). The data covers the last 30 days. The schedule and the games files also run 7 days ahead, for the Upcoming list.
+- **Team logos:** downloaded from the NHL by the pipeline and served from this site, as `nhl/logos/<ABBREV>-light.svg` and `-dark.svg`. A valid copy from the previous run is reused, never refetched. They are trademarks of the NHL and its teams, shown only to identify teams on this non-commercial site.
 - **Reuse limit:** the schedule and game files are reused from the previous run only while they are less than 24 hours old. Standings for a past day are treated as final, and not fetched again, once they were fetched after the next game day had started.
 - **Article text is never committed.** `static/data/` is gitignored. The text exists only in the deployed site output, in a 30-day rolling window.
 - **Schedule:** the Deploy workflow runs the pipeline every 30 minutes and on every push to `main`, then builds and deploys. If nothing can be produced, or the previous data can't be read, the job fails and the live site stays as it is.
@@ -46,3 +47,7 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 ## License
 
 MIT. See [LICENSE](LICENSE).
+
+The headline font is Barlow Condensed by Jeremy Tribby, licensed under the SIL Open Font License 1.1 (`src/lib/assets/fonts/OFL.txt`).
+
+News page photo by Tony Schnagl on Pexels (Pexels License).

@@ -1,6 +1,8 @@
 import { addDays, type GameDate } from '../../src/lib/core/game-date';
 import { nhl } from '../../src/lib/leagues/nhl';
+import { isTeamAbbrev, type LogoVariant } from '../../src/lib/leagues/logos';
 import type { StandingsSnapshot } from '../../src/lib/leagues/types';
+import { isSvgLogo } from '../transform/logo';
 import { parseNhlGames } from '../transform/nhl-games';
 import { parseNhlStandings } from '../transform/nhl-standings';
 import { buildGameDays } from '../transform/schedule';
@@ -8,6 +10,7 @@ import type { LeagueAdapter, LeagueSchedule } from './league';
 
 const SCHEDULE_URL = 'https://api-web.nhle.com/v1/schedule/';
 const STANDINGS_URL = 'https://api-web.nhle.com/v1/standings/';
+const LOGO_URL = 'https://assets.nhle.com/logos/nhl/svg/';
 
 export interface NhlAdapterDeps {
 	fetchText(url: string): Promise<string>;
@@ -101,5 +104,20 @@ export function createNhlAdapter(deps: NhlAdapterDeps): LeagueAdapter {
 		}
 	}
 
-	return { league: nhl, fetchSchedule, fetchStandings };
+	async function fetchLogo(abbrev: string, variant: LogoVariant): Promise<string | null> {
+		if (!isTeamAbbrev(abbrev)) return null;
+		try {
+			const text = await deps.fetchText(`${LOGO_URL}${abbrev}_${variant}.svg`);
+			if (!isSvgLogo(text)) {
+				deps.log(`logos: ${abbrev} ${variant} is not a valid SVG`);
+				return null;
+			}
+			return text;
+		} catch (error) {
+			deps.log(`logos: ${abbrev} ${variant} fetch failed (${errorMessage(error)})`);
+			return null;
+		}
+	}
+
+	return { league: nhl, fetchSchedule, fetchStandings, fetchLogo };
 }

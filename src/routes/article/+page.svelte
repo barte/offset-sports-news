@@ -60,41 +60,83 @@
 	<p>This article isn't available for your cutoff.</p>
 	<p><a href={resolve('/')}>Back to news</a></p>
 {:else}
-	<article>
+	<p class="back"><a href={resolve('/')}>‹ Back to news</a></p>
+	<article class="card">
 		<h1>{article.title}</h1>
 		<p class="meta">{sourceName} · {timeText}</p>
 		{#if article.contentHtml !== null}
-			<p class="note">Links in the article open other sites, which may show newer scores.</p>
+			<p class="note">Links in the article open other sites, which may show spoilers.</p>
 			<div class="content">
 				<!-- The HTML was sanitized by the pipeline's allowlist before it was written to JSON. -->
 				<!-- eslint-disable-next-line svelte/no-at-html-tags -->
 				{@html article.contentHtml}
 			</div>
 		{:else}
-			<p>{article.summary}</p>
+			<p class="content">{article.summary}</p>
 		{/if}
 		{#if article.link.startsWith('https://')}
-			<p>
+			<p class="read">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
-				<a href={article.link} target="_blank" rel="noopener noreferrer">Read on {sourceName}</a>
+				<a class="button" href={article.link} target="_blank" rel="noopener noreferrer">
+					Read on {sourceName}
+				</a>
 			</p>
-			<p class="note">Opens the original site, which may show newer scores.</p>
+			<p class="note">Opens the original site, which may show spoilers.</p>
 		{/if}
 	</article>
-	<p><a href={resolve('/')}>Back to news</a></p>
 {/if}
 
 <style>
+	.back {
+		margin: 0 0 var(--space-3);
+		font-weight: 600;
+	}
+	.card {
+		max-width: var(--measure);
+		padding: var(--space-4);
+		background: var(--color-card);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-card);
+		margin-bottom: var(--space-4);
+		min-width: 0;
+	}
+	h1 {
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 2rem;
+		line-height: 1.15;
+		margin: 0 0 var(--space-2);
+		color: var(--color-heading);
+		overflow-wrap: anywhere;
+	}
 	.meta,
 	.note {
 		font-size: 0.85rem;
-		color: #555;
+		color: var(--color-muted);
+		margin: 0 0 var(--space-3);
 	}
 	.content {
+		font-size: 1.05rem;
+		line-height: 1.65;
 		overflow-wrap: anywhere;
+	}
+	.content :global(a) {
+		color: var(--color-accent-text);
 	}
 	.content :global(img) {
 		max-width: 100%;
 		height: auto;
+	}
+	.read {
+		margin: var(--space-4) 0 var(--space-2);
+	}
+	.button {
+		display: inline-block;
+		padding: var(--space-2) var(--space-4);
+		border-radius: var(--radius-card);
+		background: var(--color-button);
+		color: #fff;
+		font-weight: 700;
+		text-decoration: none;
 	}
 </style>

@@ -108,7 +108,7 @@
 	<p>Results aren't available right now.</p>
 {:else if dates.length === 0}
 	<p>No results up to your game day yet.</p>
-	<h2>Upcoming</h2>
+	<h2 class="card-head"><span>Upcoming</span></h2>
 	{#if ready.upcomingOk}
 		<UpcomingList days={upcoming} />
 	{:else}
@@ -116,7 +116,7 @@
 	{/if}
 {:else}
 	{#if chosen !== null}
-		<h2>Results · {formatGameDate(chosen)}</h2>
+		<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
 	{/if}
 	{#if results === null}
 		<p>Results aren't available right now.</p>
@@ -127,7 +127,7 @@
 		{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
 		{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
 	</nav>
-	<h2>Upcoming</h2>
+	<h2 class="card-head"><span>Upcoming</span></h2>
 	{#if ready.upcomingOk}
 		<UpcomingList days={upcoming} />
 	{:else}
@@ -136,9 +136,33 @@
 {/if}
 
 <style>
+	.card-head {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 var(--space-3);
+		padding-bottom: var(--space-1);
+		border-bottom: 2px solid var(--color-accent);
+		font-family: var(--font-display);
+		font-weight: 700;
+		font-size: 1.125rem;
+		text-transform: uppercase;
+		letter-spacing: 0.04em;
+		color: var(--color-heading);
+	}
 	.days {
 		display: flex;
-		gap: 1rem;
-		margin: 0.5rem 0 1.5rem;
+		flex-wrap: wrap;
+		gap: var(--space-3);
+		margin: var(--space-3) 0 var(--space-5);
+	}
+	.days a {
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-card);
+		background: var(--color-card);
+		color: var(--color-accent-text);
+		text-decoration: none;
+		font-weight: 600;
 	}
 </style>

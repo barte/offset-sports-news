@@ -1,0 +1,74 @@
+import { getContext, setContext } from 'svelte';
+import { THEME_KEY, parseThemeChoice, resolveTheme, type ThemeChoice } from '../core/theme';
+import { readThemeChoice, writeThemeChoice } from './storage';
+
+export class ThemeState {
+	choice = $state<ThemeChoice>('system');
+	#systemDark = $state(false);
+	readonly #getStorage: () => Storage | null;
+	readonly #getMedia: () => MediaQueryList | null;
+
+	constructor(getStorage: () => Storage | null, getMedia: () => MediaQueryList | null) {
+		this.#getStorage = getStorage;
+		this.#getMedia = getMedia;
+		this.choice = readThemeChoice(getStorage);
+		this.#systemDark = this.#readSystemDark();
+	}
+
+	readonly resolved = $derived(resolveTheme(this.choice, this.#systemDark));
+
+	// If the write fails, the in-memory value is kept for this session: the user acted.
+	setChoice(choice: ThemeChoice): void {
+		this.choice = choice;
+		writeThemeChoice(this.#getStorage, choice);
+	}
+
+	/** Follows the system setting and other tabs, and mirrors `resolved` onto `<html>`. */
+	connect(win: Window): () => void {
+		const media = this.#getMedia();
+		const onMedia = (): void => {
+			this.#systemDark = this.#readSystemDark();
+		};
+		const onStorage = (event: StorageEvent): void => {
+			if (event.key !== null && event.key !== THEME_KEY) return;
+			this.choice = event.key === null ? 'system' : parseThemeChoice(event.newValue);
+		};
+		media?.addEventListener('change', onMedia);
+		win.addEventListener('storage', onStorage);
+		// The system setting may have changed while no listener was attached.
+		onMedia();
+
+		const stopEffect = $effect.root(() => {
+			$effect(() => {
+				win.document.documentElement.dataset.theme = this.resolved;
+			});
+		});
+
+		return () => {
+			stopEffect();
+			media?.removeEventListener('change', onMedia);
+			win.removeEventListener('storage', onStorage);
+		};
+	}
+
+	#readSystemDark(): boolean {
+		try {
+			return this.#getMedia()?.matches ?? false;
+		} catch {
+			return false;
+		}
+	}
+}
+
+const CONTEXT_KEY = Symbol('theme-state');
+
+export function setThemeContext(state: ThemeState): void {
+	setContext(CONTEXT_KEY, state);
+}
+
+export function getThemeContext(): ThemeState {
+	const state = getContext<ThemeState | undefined>(CONTEXT_KEY);
+	if (!state)
+		throw new Error('Theme context is not set. Call setThemeContext in a parent component.');
+	return state;
+}

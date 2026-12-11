@@ -44,16 +44,18 @@
 	.picker {
 		display: flex;
 		flex-direction: column;
-		gap: 0.75rem;
+		gap: var(--space-3);
 		max-width: 20rem;
 	}
 
 	label {
 		display: flex;
 		flex-direction: column;
-		gap: 0.25rem;
+		gap: var(--space-1);
+		font-weight: 600;
 	}
 
+	/* Inherits its colour so it reads on the dark news hero and on page cards. */
 	.hint {
 		margin: 0;
 		font-size: 0.875rem;
@@ -62,6 +64,27 @@
 	input,
 	button {
 		font: inherit;
-		padding: 0.5rem;
+		padding: var(--space-2) var(--space-3);
+		border-radius: var(--radius-card);
+	}
+
+	input {
+		border: 1px solid var(--color-line);
+		background: var(--color-card);
+		color: var(--color-text);
+	}
+
+	button {
+		align-self: flex-start;
+		border: 0;
+		background: var(--color-button);
+		color: #fff;
+		font-weight: 700;
+		cursor: pointer;
+	}
+
+	button:disabled {
+		opacity: 0.55;
+		cursor: not-allowed;
 	}
 </style>

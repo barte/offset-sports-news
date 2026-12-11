@@ -50,6 +50,7 @@ export interface DateIndex {
 export interface StandingsRow {
 	teamAbbrev: string;
 	teamName: string;
+	teamCommonName: string;
 	conference: string;
 	conferenceName: string;
 	division: string;

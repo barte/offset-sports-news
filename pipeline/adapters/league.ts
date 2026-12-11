@@ -1,5 +1,6 @@
 import type { GameDay } from '../../src/lib/core/cutoff';
 import type { GameDate } from '../../src/lib/core/game-date';
+import type { LogoVariant } from '../../src/lib/leagues/logos';
 import type { Game, LeagueConfig, StandingsSnapshot } from '../../src/lib/leagues/types';
 
 /** games null = game parsing failed, gameDays still valid. */
@@ -14,4 +15,6 @@ export interface LeagueAdapter {
 	fetchSchedule(from: GameDate, to: GameDate): Promise<LeagueSchedule | null>;
 	/** Null when unavailable or malformed. Never throws; failures are logged. */
 	fetchStandings(date: GameDate): Promise<StandingsSnapshot | null>;
+	/** Null when unavailable or not a valid SVG. Never throws; failures are logged. */
+	fetchLogo(abbrev: string, variant: LogoVariant): Promise<string | null>;
 }
