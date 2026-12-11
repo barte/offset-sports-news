@@ -1,22 +1,14 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { formatArticleTime, formatGameDate } from '../format';
-	import { articleDayKey } from '../news/day-key';
+	import { articleQuery } from '../news/article-link';
 	import type { NewsGroup } from '../news/group';
 	import { NHL_SOURCES } from '../news/sources';
-	import type { Article } from '../news/types';
 
-	let { groups }: { groups: readonly NewsGroup[] } = $props();
+	let { groups, page = 1 }: { groups: readonly NewsGroup[]; page?: number } = $props();
 
 	function sourceName(sourceId: string): string {
 		return NHL_SOURCES.find((source) => source.id === sourceId)?.name ?? sourceId;
-	}
-
-	// Day files are keyed by the UTC date of the effective timestamp.
-	function articleQuery(article: Article): string {
-		const day = articleDayKey(article) ?? '';
-		const query = new URLSearchParams({ day, id: article.id });
-		return query.toString();
 	}
 </script>
 
@@ -29,7 +21,9 @@
 			<ul class="card">
 				{#each group.articles as article (article.id)}
 					<li>
-						<a class="title" href={resolve(`article/?${articleQuery(article)}`)}>{article.title}</a>
+						<a class="title" href={resolve(`article/?${articleQuery(article, page)}`)}>
+							{article.title}
+						</a>
 						<div class="meta">
 							{sourceName(article.sourceId)} · {formatArticleTime(article.published)}
 						</div>
