@@ -1,7 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../core/game-date';
 import type { NewsGroup } from './group';
-import { NEWS_PAGE_SIZE, pageOfGroups, parsePageParam } from './paging';
+import {
+	NEWS_PAGE_SIZE,
+	pageOfGroups,
+	parsePageParam,
+	restoreAction,
+	shouldResetPage
+} from './paging';
 import type { Article } from './types';
 
 function group(gameDate: string, count: number): NewsGroup {
@@ -90,10 +96,69 @@ describe('pageOfGroups', () => {
 		expect(pageOfGroups([], 4, 25)).toEqual({ groups: [], page: 1, pageCount: 1 });
 	});
 
+	it('treats a non-integer page as page 1', () => {
+		expect(pageOfGroups([group('2026-12-09', 30)], Number.NaN, 25).page).toBe(1);
+		expect(pageOfGroups([group('2026-12-09', 30)], 1.5, 25).page).toBe(1);
+	});
+
+	it.each([0, -1, 2.5, Number.NaN])('rejects a page size of %s', (size) =>
+		expect(() => pageOfGroups([group('2026-12-09', 3)], 1, size)).toThrow()
+	);
+
 	it('does not mutate its input', () => {
 		const input = [group('2026-12-09', 20), group('2026-12-08', 10)];
 		const copy = structuredClone(input);
 		pageOfGroups(input, 2, 25);
 		expect(input).toEqual(copy);
 	});
+});
+
+const D10 = '2026-12-10' as GameDate;
+const D11 = '2026-12-11' as GameDate;
+
+describe('shouldResetPage', () => {
+	it('only records on the first run', () =>
+		expect(shouldResetPage(undefined, D10, true)).toBe(false));
+	it('resets when the cutoff moves', () => expect(shouldResetPage(D10, D11, true)).toBe(true));
+	it('resets when the cutoff is cleared', () =>
+		expect(shouldResetPage(D10, null, true)).toBe(true));
+	it('resets when a cutoff is set', () => expect(shouldResetPage(null, D10, true)).toBe(true));
+	it('keeps the page for an unchanged cutoff', () =>
+		expect(shouldResetPage(D10, D10, true)).toBe(false));
+	it('does nothing without a page parameter', () =>
+		expect(shouldResetPage(D10, D11, false)).toBe(false));
+});
+
+describe('restoreAction', () => {
+	it('restores the scroll position for the same cutoff', () =>
+		expect(restoreAction({ cutoff: D10, scrollY: 1315 }, D10, true)).toEqual({
+			kind: 'scroll',
+			y: 1315
+		}));
+	it('restores the top of the page too', () =>
+		expect(restoreAction({ cutoff: D10, scrollY: 0 }, D10, false)).toEqual({
+			kind: 'scroll',
+			y: 0
+		}));
+	it('goes to page 1 when the cutoff changed since the page was left', () =>
+		expect(restoreAction({ cutoff: D10, scrollY: 900 }, D11, true)).toEqual({ kind: 'reset' }));
+	it('does nothing on page 1 when the cutoff changed', () =>
+		expect(restoreAction({ cutoff: D10, scrollY: 900 }, D11, false)).toEqual({ kind: 'none' }));
+	it('compares a cleared cutoff like any other', () =>
+		expect(restoreAction({ cutoff: null, scrollY: 10 }, D10, true)).toEqual({ kind: 'reset' }));
+	it.each([
+		null,
+		undefined,
+		42,
+		'x',
+		{},
+		{ cutoff: D10 },
+		{ cutoff: D10, scrollY: '5' },
+		{ cutoff: D10, scrollY: -5 },
+		{ cutoff: D10, scrollY: Number.NaN },
+		{ cutoff: D10, scrollY: Number.POSITIVE_INFINITY },
+		{ cutoff: 7, scrollY: 5 }
+	])('does nothing for an unreadable saved value %j', (saved) =>
+		expect(restoreAction(saved, D10, true)).toEqual({ kind: 'none' })
+	);
 });

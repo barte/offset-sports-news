@@ -1,5 +1,6 @@
 <script lang="ts">
-	import { goto } from '$app/navigation';
+	import { tick } from 'svelte';
+	import { goto, snapshot } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page as appPage } from '$app/state';
 	import NewsHero from '../lib/components/NewsHero.svelte';
@@ -16,7 +17,14 @@
 	import { dataUrl } from '../lib/news/data-url';
 	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/news/load';
-	import { NEWS_PAGE_SIZE, pageOfGroups, parsePageParam } from '../lib/news/paging';
+	import {
+		NEWS_PAGE_SIZE,
+		pageOfGroups,
+		parsePageParam,
+		restoreAction,
+		shouldResetPage,
+		type PageMemory
+	} from '../lib/news/paging';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
 	import { NHL_SOURCE_IDS } from '../lib/news/sources';
 	import type { Article } from '../lib/news/types';
@@ -61,15 +69,36 @@
 	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
 	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
 
+	function goToPageOne(): void {
+		void goto(resolve('/'), { replace: true, reset: false });
+	}
+
 	// A cutoff change goes back to page 1. The first run only records the cutoff, so
 	// arriving with ?page=N (including Back from an article) keeps that page.
 	let seenCutoff: GameDate | null | undefined = undefined;
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
-		if (seenCutoff !== undefined && cutoff !== seenCutoff && appPage.url.searchParams.has('page')) {
-			void goto(resolve('/'), { replace: true, reset: false });
-		}
+		if (shouldResetPage(seenCutoff, cutoff, appPage.url.searchParams.has('page'))) goToPageOne();
 		seenCutoff = cutoff;
+	});
+
+	// Each history entry remembers the cutoff and scroll position it was left with. Coming
+	// back with the same cutoff scrolls there once the list has loaded (the browser's own
+	// restore runs while "Loading news…" is shown); a cutoff changed meanwhile means page 1.
+	let pendingScroll = $state<number | null>(null);
+	snapshot<PageMemory>({
+		capture: () => ({ cutoff: cutoffState.cutoff, scrollY: window.scrollY }),
+		restore: (saved) => {
+			const action = restoreAction(saved, cutoffState.cutoff, appPage.url.searchParams.has('page'));
+			if (action.kind === 'reset') goToPageOne();
+			else if (action.kind === 'scroll') pendingScroll = action.y;
+		}
+	});
+	$effect(() => {
+		if (pendingScroll === null || status === 'loading') return;
+		const y = pendingScroll;
+		pendingScroll = null;
+		if (status === 'ready') void tick().then(() => window.scrollTo(0, y));
 	});
 
 	$effect(() => {
