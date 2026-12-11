@@ -98,6 +98,13 @@ describe('sanitizeArticleHtml', () => {
 		));
 	it('unwraps divs and spans but keeps their text', () =>
 		expect(sanitizeArticleHtml('<div><span>t</span></div>')).toBe('t'));
+	it('drops video and audio with their fallback text', () => {
+		const out = sanitizeArticleHtml(
+			'<p>Before</p><video src="https://e.com/v.mp4">Your browser does not support video.</video>' +
+				'<audio src="https://e.com/a.mp3"><p>No audio support.</p></audio><p>After</p>'
+		);
+		expect(out).toBe('<p>Before</p><p>After</p>');
+	});
 });
 
 describe('toPlainText', () => {
@@ -112,6 +119,8 @@ describe('toPlainText', () => {
 		expect(out).toMatch(/^a ?b$/);
 	});
 	it('does not double-decode', () => expect(toPlainText('&amp;lt;')).toBe('&lt;'));
+	it('drops video fallback text', () =>
+		expect(toPlainText('<p>a</p><video>Your browser does not support video.</video>')).toBe('a'));
 });
 
 describe('toSummary', () => {

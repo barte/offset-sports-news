@@ -1,7 +1,16 @@
 import sanitizeHtml from 'sanitize-html';
 
 const HTTPS = /^https:\/\//i;
-const NON_TEXT_TAGS = ['script', 'style', 'textarea', 'option', 'iframe', 'noscript'];
+const NON_TEXT_TAGS = [
+	'script',
+	'style',
+	'textarea',
+	'option',
+	'iframe',
+	'noscript',
+	'video',
+	'audio'
+];
 
 export function sanitizeArticleHtml(html: string): string {
 	// Per call: one image counter per open link, so an <a> holding an <img> at any depth is detected.
