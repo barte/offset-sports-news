@@ -9,13 +9,15 @@
 	<nav aria-label="News pages">
 		<span class="side">
 			{#if page > 1}
-				<a href={page - 1 === 1 ? resolve('/') : resolve(`/?page=${page - 1}`)}>‹ Newer</a>
+				<a href={page - 1 === 1 ? resolve('/') : resolve(`/?page=${page - 1}`)}>
+					<span aria-hidden="true">‹</span> Newer
+				</a>
 			{/if}
 		</span>
 		<span class="position">Page {page} of {pageCount}</span>
 		<span class="side end">
 			{#if page < pageCount}
-				<a href={resolve(`/?page=${page + 1}`)}>Older ›</a>
+				<a href={resolve(`/?page=${page + 1}`)}>Older <span aria-hidden="true">›</span></a>
 			{/if}
 		</span>
 	</nav>
