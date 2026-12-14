@@ -36,12 +36,13 @@
 	<p>
 		You only see {nhl.name} news, results and standings from before the first game of the next game day.
 	</p>
-	<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff} />
-	<p class="clear">
-		<button type="button" class="outline" onclick={() => settings.clearCutoff(nhl.id)}>
-			Clear cutoff
-		</button>
-	</p>
+	<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff}>
+		{#snippet actions()}
+			<button type="button" class="outline" onclick={() => settings.clearCutoff(nhl.id)}>
+				Clear cutoff
+			</button>
+		{/snippet}
+	</CutoffPicker>
 </section>
 
 <fieldset class="card">
@@ -154,9 +155,6 @@
 		text-transform: uppercase;
 		letter-spacing: 0.04em;
 		color: var(--color-heading);
-	}
-	.card .clear {
-		margin: var(--space-2) 0 0;
 	}
 	.outline {
 		font: inherit;
