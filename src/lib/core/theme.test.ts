@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseThemeChoice, resolveTheme, themeAfterRefresh } from './theme';
+import { parseThemeChoice, resolveTheme } from './theme';
 
 describe('parseThemeChoice', () => {
 	it.each([
@@ -22,19 +22,4 @@ describe('resolveTheme', () => {
 		['system', true, 'dark'],
 		['system', false, 'light']
 	] as const)('%s with systemDark=%s → %s', (c, d, e) => expect(resolveTheme(c, d)).toBe(e));
-});
-
-describe('themeAfterRefresh', () => {
-	it('takes the stored choice when the page is visible and the last choice was saved', () =>
-		expect(
-			themeAfterRefresh({ current: 'light', stored: 'dark', unsaved: false, visible: true })
-		).toBe('dark'));
-	it('keeps the current choice while the page is hidden', () =>
-		expect(
-			themeAfterRefresh({ current: 'light', stored: 'dark', unsaved: false, visible: false })
-		).toBe('light'));
-	it('keeps an in-session choice that could not be saved', () =>
-		expect(
-			themeAfterRefresh({ current: 'dark', stored: 'system', unsaved: true, visible: true })
-		).toBe('dark'));
 });

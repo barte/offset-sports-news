@@ -1,11 +1,6 @@
 import { getContext, setContext } from 'svelte';
-import {
-	THEME_KEY,
-	parseThemeChoice,
-	resolveTheme,
-	themeAfterRefresh,
-	type ThemeChoice
-} from '../core/theme';
+import { afterRefresh } from '../core/refresh';
+import { THEME_KEY, parseThemeChoice, resolveTheme, type ThemeChoice } from '../core/theme';
 import { onSettingsRefresh, readThemeChoice, writeThemeChoice } from './storage';
 
 export class ThemeState {
@@ -13,6 +8,8 @@ export class ThemeState {
 	#systemDark = $state(false);
 	/** The last choice couldn't be stored (e.g. storage blocked), so storage doesn't reflect it. */
 	#unsaved = false;
+	/** What storage held when that save failed; a later difference means another tab wrote. */
+	#storedAtFailure: string | null = null;
 	readonly #getStorage: () => Storage | null;
 	readonly #getMedia: () => MediaQueryList | null;
 
@@ -29,6 +26,7 @@ export class ThemeState {
 	setChoice(choice: ThemeChoice): void {
 		this.choice = choice;
 		this.#unsaved = !writeThemeChoice(this.#getStorage, choice);
+		if (this.#unsaved) this.#storedAtFailure = readThemeChoice(this.#getStorage);
 	}
 
 	/** Follows the system setting and other tabs, and mirrors `resolved` onto `<html>`. */
@@ -47,12 +45,17 @@ export class ThemeState {
 		win.addEventListener('storage', onStorage);
 		// A page restored from the back/forward cache missed any storage events while it was frozen.
 		const stopRefresh = onSettingsRefresh(win, () => {
-			this.choice = themeAfterRefresh({
+			const stored = readThemeChoice(this.#getStorage);
+			const result = afterRefresh({
 				current: this.choice,
-				stored: readThemeChoice(this.#getStorage),
+				stored,
+				storedText: stored,
 				unsaved: this.#unsaved,
+				storedAtFailure: this.#storedAtFailure,
 				visible: win.document.visibilityState === 'visible'
 			});
+			this.choice = result.value;
+			this.#unsaved = result.unsaved;
 			onMedia();
 		});
 		// The system setting may have changed while no listener was attached.
