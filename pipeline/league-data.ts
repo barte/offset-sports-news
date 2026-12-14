@@ -20,7 +20,7 @@ export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
 const DAYS_BACK = DATA_WINDOW_DAYS;
 /** Upcoming correctness depends on this being at least UPCOMING_DAYS; Watch's isBeyondGamesData assumes it equals it. */
 const DAYS_AHEAD = UPCOMING_DAYS;
-/** Stop fetching standings for the rest of a run after this many failures in a row. */
+/** Stop fetching standings or logos for the rest of a run after this many failures in a row. */
 const MAX_CONSECUTIVE_FAILURES = 3;
 
 type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
@@ -270,6 +270,7 @@ async function writeLogos(
 	let reused = 0;
 	let fetched = 0;
 	let missing = 0;
+	let failures = 0;
 	for (const abbrev of collectAbbrevs(adapter.league.id, files)) {
 		for (const variant of LOGO_VARIANTS) {
 			const path = logoPath(adapter.league.id, abbrev, variant)!;
@@ -280,13 +281,24 @@ async function writeLogos(
 				reused++;
 				continue;
 			}
+			// After repeated failures the logo host is likely down: stop fetching, keep reusing.
+			if (failures >= MAX_CONSECUTIVE_FAILURES) {
+				missing++;
+				continue;
+			}
 			const logo = await adapter.fetchLogo(abbrev, variant);
 			if (logo === null) {
 				deps.log(`logos: ${abbrev} ${variant} unavailable, skipping`);
 				missing++;
+				failures++;
+				if (failures === MAX_CONSECUTIVE_FAILURES)
+					deps.log(
+						`logos: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
+					);
 			} else {
 				files.set(path, cropLogo(logo));
 				fetched++;
+				failures = 0;
 			}
 		}
 	}

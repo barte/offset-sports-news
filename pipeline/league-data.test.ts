@@ -507,6 +507,45 @@ describe('buildLeagueFiles logos', () => {
 		expect(deps.logged).toContain('logos: reused 0, fetched 3, missing 1');
 	});
 
+	const SKIP_LINE = 'logos: 3 consecutive fetch failures, skipping remaining fetches this run';
+	const threeTeams = (logo: (abbrev: string, variant: string) => string | null) =>
+		fakeAdapter({
+			schedule: GOOD_SCHEDULE,
+			standings: (date) => ({ date: D(date), rows: [ROW, { ...ROW, teamAbbrev: 'CCC' }] }),
+			logo
+		});
+
+	it('stops fetching after 3 failures in a row', async () => {
+		const adapter = threeTeams(() => null);
+		const deps = fakeDeps();
+		await buildLeagueFiles(adapter, deps, NOW);
+		expect(adapter.logoCalls).toHaveLength(3);
+		expect(deps.logged.filter((m) => m === SKIP_LINE)).toHaveLength(1);
+		expect(deps.logged).toContain('logos: reused 0, fetched 0, missing 6');
+	});
+
+	it('keeps reusing valid previous logos after it stops fetching', async () => {
+		const adapter = threeTeams(() => null);
+		const prev = '<svg viewBox="0 0 1 1"></svg>';
+		const files = await buildLeagueFiles(
+			adapter,
+			fakeDeps({ 'nhl/logos/CCC-light.svg': prev, 'nhl/logos/CCC-dark.svg': prev }),
+			NOW
+		);
+		expect(adapter.logoCalls).toHaveLength(3);
+		expect(files.get('nhl/logos/CCC-light.svg')).toBe(prev);
+		expect(files.get('nhl/logos/CCC-dark.svg')).toBe(prev);
+	});
+
+	it('resets the failure count after a successful fetch', async () => {
+		let call = 0;
+		const adapter = threeTeams(() => (++call % 3 === 0 ? SVG : null));
+		const deps = fakeDeps();
+		await buildLeagueFiles(adapter, deps, NOW);
+		expect(adapter.logoCalls).toHaveLength(6);
+		expect(deps.logged).not.toContain(SKIP_LINE);
+	});
+
 	it('ignores team abbreviations that fail isTeamAbbrev', async () => {
 		const adapter = fakeAdapter({
 			schedule: GOOD_SCHEDULE,
