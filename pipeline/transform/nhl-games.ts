@@ -1,3 +1,4 @@
+import { compareStrings } from '../../src/lib/core/compare';
 import type { Game, GameEnd, GameStatus, Team } from '../../src/lib/core/data-files';
 import { isGameDate, type GameDate } from '../../src/lib/core/game-date';
 import { isRecord } from '../../src/lib/core/is-record';
@@ -77,7 +78,7 @@ export function parseNhlGames(
 	}
 	return [...byId.values()].sort(
 		(a, b) =>
-			(a.gameDate < b.gameDate ? -1 : a.gameDate > b.gameDate ? 1 : 0) ||
+			compareStrings(a.gameDate, b.gameDate) ||
 			Date.parse(a.startTimeUTC) - Date.parse(b.startTimeUTC) ||
 			a.id - b.id
 	);

@@ -1,3 +1,4 @@
+import { compareStrings } from '../core/compare';
 import { wildCardView, type WildCardView } from './nhl-wild-card';
 import type { StandingsRow, StandingsSnapshot } from './types';
 
@@ -89,7 +90,7 @@ export function divisionSections(
 		sections.push({ heading: name, divider: false, rows: list });
 	}
 	const name = (s: StandingsSection): string => s.heading ?? '';
-	return sections.sort((a, b) => (name(a) < name(b) ? -1 : name(a) > name(b) ? 1 : 0));
+	return sections.sort((a, b) => compareStrings(name(a), name(b)));
 }
 
 /** The conference's teams in one section, ordered and ranked by conferenceRank. */
