@@ -1,7 +1,9 @@
 <script lang="ts">
 	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
+	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
+	import { NHL_TEAMS } from '../../lib/leagues/nhl-teams';
 	import { NHL_SOURCES } from '../../lib/news/sources';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
@@ -11,6 +13,7 @@
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
 	const theme = getThemeContext();
+	const watch = $derived(getWatchSettings(settings.current, nhl.id));
 
 	const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
 		{ value: 'system', label: 'System' },
@@ -37,6 +40,34 @@
 		</button>
 	</p>
 </section>
+
+<fieldset class="card">
+	<legend class="card-legend"><h2 class="card-head">Games to watch</h2></legend>
+	<p>Shown on the Watch tab for the next game day.</p>
+	<label class="race">
+		<input
+			type="checkbox"
+			checked={watch.racePicks}
+			onchange={(event) => settings.setRacePicks(nhl.id, event.currentTarget.checked)}
+		/>
+		Wild-card race picks
+	</label>
+	<p class="hint">Up to 3 games that matter most for the last playoff spots.</p>
+	<h3 class="teams-head">Teams I follow</h3>
+	<div class="teams">
+		{#each NHL_TEAMS as team (team.abbrev)}
+			<label>
+				<input
+					type="checkbox"
+					checked={watch.followedTeams.includes(team.abbrev)}
+					onchange={(event) =>
+						settings.setFollowedTeam(nhl.id, team.abbrev, event.currentTarget.checked)}
+				/>
+				{team.name}
+			</label>
+		{/each}
+	</div>
+</fieldset>
 
 <fieldset class="card">
 	<legend class="card-legend"><h2 class="card-head">Theme</h2></legend>
@@ -168,8 +199,32 @@
 			inset 0 0 0 2px var(--color-card),
 			inset 0 0 0 4px var(--color-heading);
 	}
-	.sources label {
+	.sources label,
+	.race,
+	.teams label {
 		display: block;
 		padding: var(--space-1) 0;
+	}
+	.race {
+		font-weight: 600;
+	}
+	.card .hint {
+		margin: 0 0 var(--space-3);
+		font-size: 0.875rem;
+	}
+	.teams-head {
+		margin: 0 0 var(--space-1);
+		font-size: 0.75rem;
+		font-weight: 400;
+		text-transform: uppercase;
+		letter-spacing: 0.05em;
+		color: var(--color-muted);
+	}
+	@media (min-width: 40rem) {
+		.teams {
+			display: grid;
+			grid-template-columns: 1fr 1fr;
+			column-gap: var(--space-4);
+		}
 	}
 </style>
