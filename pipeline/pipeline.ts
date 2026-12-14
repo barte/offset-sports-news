@@ -3,6 +3,7 @@ import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
 import { createNhlAdapter } from './adapters/nhl';
 import { buildLeagueFiles } from './league-data';
+import { errorMessage, tryParse } from './helpers';
 import { keepListedSources } from './transform/listed-sources';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';
@@ -23,18 +24,6 @@ export interface PipelineOutput {
 
 const WINDOW_DAYS = 30;
 const INDEX_PATH = 'nhl/news/index.json';
-
-function tryParse(text: string): unknown {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch {
-		return undefined;
-	}
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
 
 /** Read errors from deps.readPrevious propagate on purpose: never deploy without history. */
 async function readPreviousArticles(deps: PipelineDeps): Promise<Article[]> {

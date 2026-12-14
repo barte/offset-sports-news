@@ -10,6 +10,7 @@ import {
 	parseStandingsSnapshot
 } from '../src/lib/leagues/validate';
 import type { LeagueAdapter } from './adapters/league';
+import { tryParse } from './helpers';
 import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
 import { validGameDays } from '../src/lib/core/schedule-cutoff';
@@ -26,14 +27,6 @@ const DAYS_AHEAD = UPCOMING_DAYS;
 const MAX_CONSECUTIVE_FAILURES = 3;
 
 type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
-
-function tryParse(text: string): unknown {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch {
-		return undefined;
-	}
-}
 
 function groupByDate(games: readonly Game[]): Map<GameDate, Game[]> {
 	const byDate = new Map<GameDate, Game[]>();

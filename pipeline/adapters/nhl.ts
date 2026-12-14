@@ -2,6 +2,7 @@ import { addDays, type GameDate } from '../../src/lib/core/game-date';
 import { nhl } from '../../src/lib/leagues/nhl';
 import { isTeamAbbrev, type LogoVariant } from '../../src/lib/leagues/logos';
 import type { StandingsSnapshot } from '../../src/lib/leagues/types';
+import { errorMessage, tryParse } from '../helpers';
 import { isSvgLogo } from '../transform/logo';
 import { parseNhlGames } from '../transform/nhl-games';
 import { parseNhlStandings } from '../transform/nhl-standings';
@@ -15,18 +16,6 @@ const LOGO_URL = 'https://assets.nhle.com/logos/nhl/svg/';
 export interface NhlAdapterDeps {
 	fetchText(url: string): Promise<string>;
 	log(message: string): void;
-}
-
-function tryParse(text: string): unknown {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch {
-		return undefined;
-	}
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }
 
 /** From `from`, stepping 7 days while <= `to`. */

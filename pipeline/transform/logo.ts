@@ -1,3 +1,4 @@
+import { isRecord } from '../../src/lib/core/is-record';
 import { isTeamAbbrev } from '../../src/lib/leagues/logos';
 
 export const MAX_LOGO_CHARS = 100_000;
@@ -19,8 +20,8 @@ export interface LogoIndex {
 
 /** The abbreviations in a previous logo index, sorted and deduplicated; `null` for anything malformed. */
 export function parseLogoIndex(raw: unknown): string[] | null {
-	if (typeof raw !== 'object' || raw === null || Array.isArray(raw)) return null;
-	const { generatedAt, abbrevs } = raw as Record<string, unknown>;
+	if (!isRecord(raw)) return null;
+	const { generatedAt, abbrevs } = raw;
 	if (typeof generatedAt !== 'string' || !Array.isArray(abbrevs)) return null;
 	if (!abbrevs.every(isTeamAbbrev)) return null;
 	return [...new Set(abbrevs)].sort();
