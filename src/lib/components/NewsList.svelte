@@ -3,13 +3,9 @@
 	import { formatArticleTime, formatGameDate } from '../format';
 	import { articleQuery } from '../news/article-link';
 	import type { NewsGroup } from '../news/group';
-	import { NHL_SOURCES } from '../news/sources';
+	import SourceName from './SourceName.svelte';
 
 	let { groups, page = 1 }: { groups: readonly NewsGroup[]; page?: number } = $props();
-
-	function sourceName(sourceId: string): string {
-		return NHL_SOURCES.find((source) => source.id === sourceId)?.name ?? sourceId;
-	}
 </script>
 
 {#if groups.length === 0}
@@ -25,7 +21,7 @@
 							{article.title}
 						</a>
 						<div class="meta">
-							{sourceName(article.sourceId)} · {formatArticleTime(article.published)}
+							<SourceName sourceId={article.sourceId} /> · {formatArticleTime(article.published)}
 						</div>
 						<p>{article.summary}</p>
 					</li>
