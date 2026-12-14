@@ -8,6 +8,13 @@ describe('isSvgLogo', () => {
 	it('accepts an SVG document', () => expect(isSvgLogo(SVG)).toBe(true));
 	it('accepts an XML prolog and surrounding whitespace', () =>
 		expect(isSvgLogo(`\n<?xml version="1.0"?>\n${SVG}\n`)).toBe(true));
+	it.each([
+		['fill none', SVG.replace('<path ', '<path fill="none" ')],
+		['a short upper-case hex fill', SVG.replace('<path ', '<path fill="#FFF" ')],
+		['fill-rule nonzero', SVG.replace('<path ', '<path fill-rule="nonzero" ')],
+		['a viewBox with signs, decimals and commas', SVG.replace('0 0 960 640', '-1.5,+2 9.6e2, 640')],
+		['path data with exponents and signs', SVG.replace('M0 0h1', 'M-1.5e2,+3l.5-.5z')]
+	])('accepts %s', (_, text) => expect(isSvgLogo(text)).toBe(true));
 	it('accepts several paths with fill and fill-rule, closed or self-closing, across lines', () =>
 		expect(
 			isSvgLogo(
@@ -45,7 +52,18 @@ describe('isSvgLogo', () => {
 		['two roots', SVG + SVG],
 		['content after the root', SVG + '<path d="M0 0"/>'],
 		['a second svg closing tag', SVG.replace('</svg>', '</svg><path d="M0 0"/></svg>')],
-		['a nested svg', SVG.replace('<path', '<svg><path d="M0 0"/></svg><path')]
+		['a nested svg', SVG.replace('<path', '<svg><path d="M0 0"/></svg><path')],
+		['a no-break space between tags', SVG.replace('<path', '\u00a0<path')],
+		['a no-break space before an attribute', SVG.replace('<path d=', '<path\u00a0d=')],
+		['a line separator between tags', SVG.replace('<path', '\u2028<path')],
+		['a leading no-break space', `\u00a0${SVG}`],
+		['a fill url', SVG.replace('<path ', '<path fill="url(https://example.com/x.svg#g)" ')],
+		['a named fill colour', SVG.replace('<path ', '<path fill="red" ')],
+		['an unknown fill-rule', SVG.replace('<path ', '<path fill-rule="inherit" ')],
+		['another namespace', SVG.replace('http://www.w3.org/2000/svg', 'javascript:alert(1)')],
+		['a viewBox with letters', SVG.replace('0 0 960 640', '0 0 960 x')],
+		['a viewBox with three numbers', SVG.replace('0 0 960 640', '0 0 960')],
+		['path data with other characters', SVG.replace('M0 0h1', 'M0 0h1 url(x)')]
 	])('rejects %s', (_, text) => expect(isSvgLogo(text)).toBe(false));
 });
 

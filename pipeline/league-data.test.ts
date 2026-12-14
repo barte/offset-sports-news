@@ -596,6 +596,17 @@ describe('buildLeagueFiles logos', () => {
 		expect(files.get('nhl/logos/AAA-light.svg')).toBe(SVG);
 	});
 
+	it('fetches when the previous logo has an attribute outside the allowlist', async () => {
+		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
+		const files = await buildLeagueFiles(
+			adapter,
+			fakeDeps({ 'nhl/logos/AAA-light.svg': SVG.replace('<path ', '<path id="x" ') }),
+			NOW
+		);
+		expect(adapter.logoCalls).toContain('AAA-light');
+		expect(files.get('nhl/logos/AAA-light.svg')).toBe(SVG);
+	});
+
 	it('skips a logo that cannot be fetched, logs it, and still writes everything else', async () => {
 		const deps = fakeDeps();
 		const files = await buildLeagueFiles(
