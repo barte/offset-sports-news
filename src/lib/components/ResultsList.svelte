@@ -3,7 +3,7 @@
 	import { resultStatusLabel } from '../format';
 	import TeamLogo from './TeamLogo.svelte';
 
-	let { games }: { games: readonly ResultGame[] } = $props();
+	let { leagueId, games }: { leagueId: string; games: readonly ResultGame[] } = $props();
 </script>
 
 <ul class="cards">
@@ -11,12 +11,12 @@
 		{@const outcome = game.outcome}
 		<li class="card">
 			<div class="row" class:lost={isLoser(outcome, 'away')}>
-				<TeamLogo abbrev={game.away.abbrev} size={22} />
+				<TeamLogo {leagueId} abbrev={game.away.abbrev} size={22} />
 				<span class="name">{game.away.name}</span>
 				{#if outcome.kind === 'final'}<span class="score">{outcome.awayScore}</span>{/if}
 			</div>
 			<div class="row" class:lost={isLoser(outcome, 'home')}>
-				<TeamLogo abbrev={game.home.abbrev} size={22} />
+				<TeamLogo {leagueId} abbrev={game.home.abbrev} size={22} />
 				<span class="name">{game.home.name}</span>
 				{#if outcome.kind === 'final'}<span class="score">{outcome.homeScore}</span>{/if}
 			</div>

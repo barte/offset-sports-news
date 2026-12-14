@@ -6,10 +6,12 @@
 	import GameCard from './GameCard.svelte';
 
 	let {
+		leagueId,
 		day,
 		result,
 		followed
 	}: {
+		leagueId: string;
 		/** null when the next game day is unknown; then result is ignored. */
 		day: GameDate | null;
 		result: GamesToWatch;
@@ -20,7 +22,7 @@
 {#snippet cards(games: readonly WatchGame[])}
 	<ul class="cards">
 		{#each games as game (game.id)}
-			<GameCard {game} reason={game.reason} {followed} />
+			<GameCard {leagueId} {game} reason={game.reason} {followed} />
 		{/each}
 	</ul>
 {/snippet}

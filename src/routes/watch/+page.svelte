@@ -115,10 +115,10 @@
 {:else if ready === null || picks === null}
 	<p>Loading games…</p>
 {:else}
-	<GamesToWatch day={ready.nextGameDate} result={picks} {followed} />
+	<GamesToWatch leagueId={nhl.id} day={ready.nextGameDate} result={picks} {followed} />
 	<h2 class="card-head"><span>Upcoming</span></h2>
 	{#if ready.upcomingOk}
-		<UpcomingList days={upcoming} />
+		<UpcomingList leagueId={nhl.id} days={upcoming} />
 	{:else}
 		<p>Upcoming games aren't available right now.</p>
 	{/if}

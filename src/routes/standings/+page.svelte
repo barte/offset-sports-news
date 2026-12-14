@@ -7,6 +7,7 @@
 	import type { GameDate } from '../../lib/core/game-date';
 	import { isOlderThanWindow } from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
+	import { nhl } from '../../lib/leagues/nhl';
 	import type { StandingsSnapshot } from '../../lib/leagues/types';
 	import {
 		STANDINGS_VIEWS,
@@ -103,7 +104,7 @@
 	<div class="stack">
 		<h2 class="card-head">Standings · after {formatGameDate(cutoffState.cutoff)}</h2>
 		{@render switches()}
-		<StandingsTable {sections} />
+		<StandingsTable leagueId={nhl.id} {sections} />
 	</div>
 {/if}
 

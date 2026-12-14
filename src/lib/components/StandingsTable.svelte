@@ -3,7 +3,7 @@
 	import type { RankedRow, StandingsSection } from '../leagues/standings-views';
 	import TeamLogo from './TeamLogo.svelte';
 
-	let { sections }: { sections: StandingsSection[] } = $props();
+	let { leagueId, sections }: { leagueId: string; sections: StandingsSection[] } = $props();
 </script>
 
 {#snippet teamRow({ rank, team }: RankedRow, alt: boolean)}
@@ -11,7 +11,7 @@
 		<td class="rank">{rank}</td>
 		<th scope="row" class="team">
 			<span class="name">
-				<TeamLogo abbrev={team.teamAbbrev} size={18} />
+				<TeamLogo {leagueId} abbrev={team.teamAbbrev} size={18} />
 				<span class="full">{team.teamName}</span><span class="short">{team.teamCommonName}</span>
 			</span>
 		</th>
