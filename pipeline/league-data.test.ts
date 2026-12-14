@@ -225,6 +225,31 @@ describe('buildLeagueFiles', () => {
 		expect(files.has('nhl/schedule.json')).toBe(false);
 	});
 
+	it('trusts the game days of a reused previous schedule for standings', async () => {
+		const adapter = fakeAdapter({ schedule: null });
+		const prev = {
+			'nhl/schedule.json': scheduleText('2026-12-02T12:00:00.000Z'),
+			...standingsPrevious(allDates('2026-11-03', '2026-12-03'))
+		};
+		await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		expect(adapter.standingsCalls).toEqual(['2026-12-02', '2026-12-03']);
+	});
+
+	it('keeps a reused schedule without coverage but does not trust its game days', async () => {
+		const adapter = fakeAdapter({ schedule: null });
+		const noCoverage = JSON.stringify({
+			generatedAt: '2026-12-02T12:00:00.000Z',
+			gameDays: GAME_DAYS
+		});
+		const prev = {
+			'nhl/schedule.json': noCoverage,
+			...standingsPrevious(allDates('2026-11-03', '2026-12-03'))
+		};
+		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		expect(files.get('nhl/schedule.json')).toBe(noCoverage);
+		expect(adapter.standingsCalls).toHaveLength(31);
+	});
+
 	it('fetches all 31 standings dates on a first run', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
 		const files = await buildLeagueFiles(adapter, fakeDeps(), NOW);

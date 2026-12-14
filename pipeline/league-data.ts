@@ -12,6 +12,7 @@ import {
 import type { LeagueAdapter } from './adapters/league';
 import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
+import { validGameDays } from '../src/lib/core/schedule-cutoff';
 import { isFresh, isStandingsFinal } from './transform/freshness';
 import { isSvgLogo, parseLogoIndex, type LogoIndex } from './transform/logo';
 import { cropLogo } from './transform/svg-bounds';
@@ -32,23 +33,6 @@ function tryParse(text: string): unknown {
 	} catch {
 		return undefined;
 	}
-}
-
-/** Game days of a previous schedule.json, or null unless every entry is well-formed. */
-function parseGameDays(value: unknown): GameDay[] | null {
-	if (!isRecord(value) || !Array.isArray(value.gameDays)) return null;
-	const days: GameDay[] = [];
-	for (const entry of value.gameDays as unknown[]) {
-		if (
-			!isRecord(entry) ||
-			!isGameDate(entry.gameDate) ||
-			typeof entry.firstStartUTC !== 'string'
-		) {
-			return null;
-		}
-		days.push({ gameDate: entry.gameDate, firstStartUTC: entry.firstStartUTC });
-	}
-	return days;
 }
 
 function groupByDate(games: readonly Game[]): Map<GameDate, Game[]> {
@@ -109,7 +93,7 @@ async function writeSchedule(
 	}
 	deps.log('schedule: keeping the previous schedule.json');
 	files.set(path, text);
-	return { written: true, gameDays: parseGameDays(previous), games: null };
+	return { written: true, gameDays: validGameDays(previous), games: null };
 }
 
 async function writeGames(
