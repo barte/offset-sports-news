@@ -1,4 +1,4 @@
-import { addDays, type GameDate } from './game-date';
+import { addDays, isGameDate, type GameDate } from './game-date';
 import { parseInstant } from './instant';
 
 export interface GameDay {
@@ -43,6 +43,9 @@ export interface Cutoff {
  * An invalid cutoffGameDate throws a RangeError (fails closed).
  */
 export function computeCutoff(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Cutoff {
+	if (!isGameDate(cutoffGameDate)) {
+		throw new RangeError(`Invalid game date: ${String(cutoffGameDate)}`);
+	}
 	let nextDate: GameDate | undefined;
 	for (const day of gameDays) {
 		if (day.gameDate > cutoffGameDate && (nextDate === undefined || day.gameDate < nextDate)) {
