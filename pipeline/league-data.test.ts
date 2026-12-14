@@ -483,8 +483,28 @@ describe('buildLeagueFiles logos', () => {
 	});
 
 	it('writes no logos and no index when a run finds no teams and has no previous index', async () => {
-		const files = await buildLeagueFiles(noTeams(), fakeDeps(), NOW);
+		const adapter = noTeams();
+		const deps = fakeDeps();
+		const files = await buildLeagueFiles(adapter, deps, NOW);
 		expect(allLogoKeys(files)).toEqual([]);
+		expect(adapter.logoCalls).toEqual([]);
+		expect(deps.logged).toContain('logos: reused 0, fetched 0, missing 0');
+		expect(deps.logged.some((m) => m.includes('previous logo index'))).toBe(false);
+	});
+
+	it('fetches a listed logo whose previous copy is invalid when a run finds no teams', async () => {
+		const adapter = noTeams();
+		const files = await buildLeagueFiles(
+			adapter,
+			fakeDeps({
+				'nhl/logos/index.json': logoIndex(['AAA']),
+				'nhl/logos/AAA-light.svg': PREV,
+				'nhl/logos/AAA-dark.svg': '<html>404</html>'
+			}),
+			NOW
+		);
+		expect(adapter.logoCalls).toEqual(['AAA-dark']);
+		expect(files.get('nhl/logos/AAA-dark.svg')).toBe(SVG);
 	});
 
 	it('ignores an invalid previous logo index', async () => {
