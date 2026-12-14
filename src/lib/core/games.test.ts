@@ -7,6 +7,7 @@ import {
 	canStepForward,
 	UPCOMING_DAYS,
 	isBeyondGamesData,
+	isLoser,
 	isOlderThanWindow,
 	pickNextDay,
 	pickResultsDate,
@@ -302,4 +303,25 @@ describe('canStepForward', () => {
 		expect(canStepForward(1000, 1000 + STEP_COOLDOWN_MS)).toBe(true));
 	it('blocks a step when the clock went backwards', () =>
 		expect(canStepForward(5000, 4000)).toBe(false));
+});
+
+describe('isLoser', () => {
+	const final = (away: number, home: number) =>
+		({ kind: 'final', awayScore: away, homeScore: home, end: 'REG' }) as const;
+	it('marks the away team when it scored fewer', () => {
+		expect(isLoser(final(2, 3), 'away')).toBe(true);
+		expect(isLoser(final(2, 3), 'home')).toBe(false);
+	});
+	it('marks the home team when it scored fewer', () => {
+		expect(isLoser(final(4, 1), 'home')).toBe(true);
+		expect(isLoser(final(4, 1), 'away')).toBe(false);
+	});
+	it('marks neither on a tied score', () => {
+		expect(isLoser(final(2, 2), 'away')).toBe(false);
+		expect(isLoser(final(2, 2), 'home')).toBe(false);
+	});
+	it('marks neither when the game is postponed or not final', () => {
+		for (const outcome of [{ kind: 'postponed' }, { kind: 'notFinal' }] as const)
+			for (const side of ['away', 'home'] as const) expect(isLoser(outcome, side)).toBe(false);
+	});
 });

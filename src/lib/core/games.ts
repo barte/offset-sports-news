@@ -13,6 +13,14 @@ export type ResultOutcome =
 	| { kind: 'postponed' }
 	| { kind: 'notFinal' };
 
+/** True when this side of a final game scored fewer goals; never for a tie, postponed or unfinished game. */
+export function isLoser(outcome: ResultOutcome, side: 'away' | 'home'): boolean {
+	if (outcome.kind !== 'final') return false;
+	return side === 'away'
+		? outcome.awayScore < outcome.homeScore
+		: outcome.homeScore < outcome.awayScore;
+}
+
 export interface ResultGame {
 	id: number;
 	away: Team;
