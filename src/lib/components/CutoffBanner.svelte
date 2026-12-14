@@ -15,7 +15,8 @@
 				<a href={resolve('/settings')}>Change</a>
 			</span>
 			<span class="short">
-				Watched through <strong>{formatShortGameDate(cutoffState.cutoff)}</strong>
+				Watched through <strong>{formatShortGameDate(cutoffState.cutoff)}</strong> ·
+				<a href={resolve('/settings')}>Change</a>
 			</span>
 			<span class="full"><StepButton /></span>
 			<span class="short"><StepButton short /></span>
