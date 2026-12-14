@@ -14,6 +14,9 @@
 	const cutoffState = getCutoffContext();
 	const theme = getThemeContext();
 	const watch = $derived(getWatchSettings(settings.current, nhl.id));
+	const followedNames = $derived(
+		NHL_TEAMS.filter((team) => watch.followedTeams.includes(team.abbrev)).map((team) => team.name)
+	);
 
 	const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
 		{ value: 'system', label: 'System' },
@@ -53,20 +56,26 @@
 		Wild-card race picks
 	</label>
 	<p class="hint">Up to 3 games that matter most for the last playoff spots.</p>
-	<h3 class="teams-head">Teams I follow</h3>
-	<div class="teams">
-		{#each NHL_TEAMS as team (team.abbrev)}
-			<label>
-				<input
-					type="checkbox"
-					checked={watch.followedTeams.includes(team.abbrev)}
-					onchange={(event) =>
-						settings.setFollowedTeam(nhl.id, team.abbrev, event.currentTarget.checked)}
-				/>
-				{team.name}
-			</label>
-		{/each}
-	</div>
+	<!-- Closed by default: the full list is long, and the summary already names the choice. -->
+	<details class="teams-toggle">
+		<summary>
+			<span class="teams-head">Teams I follow:</span>
+			{followedNames.length === 0 ? 'none yet' : followedNames.join(', ')}
+		</summary>
+		<div class="teams">
+			{#each NHL_TEAMS as team (team.abbrev)}
+				<label>
+					<input
+						type="checkbox"
+						checked={watch.followedTeams.includes(team.abbrev)}
+						onchange={(event) =>
+							settings.setFollowedTeam(nhl.id, team.abbrev, event.currentTarget.checked)}
+					/>
+					{team.name}
+				</label>
+			{/each}
+		</div>
+	</details>
 </fieldset>
 
 <fieldset class="card">
@@ -215,13 +224,15 @@
 		margin: 0 0 var(--space-3);
 		font-size: 0.875rem;
 	}
+	.teams-toggle summary {
+		padding: var(--space-1) 0;
+		cursor: pointer;
+	}
+	.teams-toggle[open] summary {
+		margin-bottom: var(--space-2);
+	}
 	.teams-head {
-		margin: 0 0 var(--space-1);
-		font-size: 0.75rem;
-		font-weight: 400;
-		text-transform: uppercase;
-		letter-spacing: 0.05em;
-		color: var(--color-muted);
+		font-weight: 600;
 	}
 	@media (min-width: 40rem) {
 		/* Columns, not a grid, so the alphabet runs down each column. */
