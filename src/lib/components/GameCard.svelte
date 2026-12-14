@@ -14,14 +14,18 @@
 <li class="card">
 	<div class="row">
 		<TeamLogo abbrev={game.away.abbrev} size={18} />
-		<span class="name">{game.away.name}</span>
-		{#if followed.includes(game.away.abbrev)}<span class="marker">Your team</span>{/if}
+		<span class="team">
+			<span class="name">{game.away.name}</span>
+			{#if followed.includes(game.away.abbrev)}<span class="marker">Your team</span>{/if}
+		</span>
 		<span class="time">{formatGameTime(game.startTimeUTC)}</span>
 	</div>
 	<div class="row">
 		<TeamLogo abbrev={game.home.abbrev} size={18} />
-		<span class="name">{game.home.name}</span>
-		{#if followed.includes(game.home.abbrev)}<span class="marker">Your team</span>{/if}
+		<span class="team">
+			<span class="name">{game.home.name}</span>
+			{#if followed.includes(game.home.abbrev)}<span class="marker">Your team</span>{/if}
+		</span>
 	</div>
 	{#if reason !== null}<p class="reason">{reason}</p>{/if}
 </li>
@@ -40,8 +44,16 @@
 		gap: var(--space-2);
 		padding: 2px 0;
 	}
-	.name {
+	/* Name and marker together, so the start time keeps the same place on every card. */
+	.team {
 		flex: 1;
+		min-width: 0;
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		column-gap: var(--space-2);
+	}
+	.name {
 		min-width: 0;
 		overflow-wrap: anywhere;
 	}
