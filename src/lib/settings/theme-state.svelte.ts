@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import { THEME_KEY, parseThemeChoice, resolveTheme, type ThemeChoice } from '../core/theme';
-import { readThemeChoice, writeThemeChoice } from './storage';
+import { onSettingsRefresh, readThemeChoice, writeThemeChoice } from './storage';
 
 export class ThemeState {
 	choice = $state<ThemeChoice>('system');
@@ -35,6 +35,11 @@ export class ThemeState {
 		};
 		media?.addEventListener('change', onMedia);
 		win.addEventListener('storage', onStorage);
+		// A page restored from the back/forward cache missed any storage events while it was frozen.
+		const stopRefresh = onSettingsRefresh(win, () => {
+			this.choice = readThemeChoice(this.#getStorage);
+			onMedia();
+		});
 		// The system setting may have changed while no listener was attached.
 		onMedia();
 
@@ -46,6 +51,7 @@ export class ThemeState {
 
 		return () => {
 			stopEffect();
+			stopRefresh();
 			media?.removeEventListener('change', onMedia);
 			win.removeEventListener('storage', onStorage);
 		};
