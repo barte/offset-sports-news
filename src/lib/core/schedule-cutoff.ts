@@ -1,4 +1,4 @@
-import type { ScheduleFile } from '../leagues/types';
+import type { ScheduleFile } from './data-files';
 import { computeCutoff, type Cutoff, type GameDay } from './cutoff';
 import { isGameDate, type GameDate } from './game-date';
 import { isRecord } from './is-record';

@@ -13,7 +13,7 @@
 	} from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import { nhl } from '../../lib/leagues/nhl';
-	import type { DateIndex, GamesFile } from '../../lib/leagues/types';
+	import type { DateIndex, GamesFile } from '../../lib/core/data-files';
 	import { parseDateIndex, parseGamesFile } from '../../lib/leagues/validate';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';

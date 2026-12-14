@@ -14,7 +14,8 @@
 	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
 	import { gamesToWatch } from '../../lib/leagues/nhl-race';
-	import type { GamesFile, StandingsSnapshot } from '../../lib/leagues/types';
+	import type { StandingsSnapshot } from '../../lib/leagues/types';
+	import type { GamesFile } from '../../lib/core/data-files';
 	import {
 		parseDateIndex,
 		parseGamesFile,

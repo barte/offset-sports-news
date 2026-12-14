@@ -1,4 +1,4 @@
-import type { DateIndex, Game, GameEnd, GamesFile, Team } from '../leagues/types';
+import type { DateIndex, Game, GameEnd, GamesFile, Team } from './data-files';
 import type { Cutoff } from './cutoff';
 import { addDays, isGameDate, type GameDate } from './game-date';
 import { parseInstant } from './instant';

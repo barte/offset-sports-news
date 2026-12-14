@@ -2,14 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { GameDay } from '../src/lib/core/cutoff';
 import type { GameDate } from '../src/lib/core/game-date';
 import { nhl } from '../src/lib/leagues/nhl';
-import type {
-	DateIndex,
-	Game,
-	GamesFile,
-	ScheduleFile,
-	StandingsRow,
-	StandingsSnapshot
-} from '../src/lib/leagues/types';
+import type { StandingsRow, StandingsSnapshot } from '../src/lib/leagues/types';
+import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import type { LeagueAdapter, LeagueSchedule } from './adapters/league';
 import { buildLeagueFiles, MAX_REUSE_AGE_MS } from './league-data';
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { ScheduleFile } from '../leagues/types';
+import type { ScheduleFile } from './data-files';
 import type { GameDate } from './game-date';
 import { cutoffFor, cutoffInstantFor, validGameDays } from './schedule-cutoff';
 

@@ -1,5 +1,5 @@
 import { isGameDate, type GameDate } from '../../src/lib/core/game-date';
-import type { Game, GameEnd, GameStatus, Team } from '../../src/lib/leagues/types';
+import type { Game, GameEnd, GameStatus, Team } from '../../src/lib/core/data-files';
 import { isGame } from '../../src/lib/leagues/validate';
 import { isRecord } from '../../src/lib/core/is-record';
 

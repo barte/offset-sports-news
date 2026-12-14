@@ -1,7 +1,8 @@
 import type { GameDay } from '../../src/lib/core/cutoff';
 import type { GameDate } from '../../src/lib/core/game-date';
 import type { LogoVariant } from '../../src/lib/leagues/logos';
-import type { Game, LeagueConfig, StandingsSnapshot } from '../../src/lib/leagues/types';
+import type { LeagueConfig, StandingsSnapshot } from '../../src/lib/leagues/types';
+import type { Game } from '../../src/lib/core/data-files';
 
 /** games null = game parsing failed, gameDays still valid. */
 export interface LeagueSchedule {

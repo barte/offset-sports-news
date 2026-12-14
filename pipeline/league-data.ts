@@ -2,7 +2,7 @@ import type { GameDay } from '../src/lib/core/cutoff';
 import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
 import { isTeamAbbrev, logoPath, type LogoVariant } from '../src/lib/leagues/logos';
-import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
+import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import {
 	parseDateIndex,
 	parseGamesFile,

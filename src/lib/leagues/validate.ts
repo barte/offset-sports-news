@@ -1,14 +1,7 @@
 import { isGameDate, type GameDate } from '../core/game-date';
 import { parseInstant } from '../core/instant';
-import type {
-	DateIndex,
-	Game,
-	GameEnd,
-	GamesFile,
-	StandingsRow,
-	StandingsSnapshot,
-	Team
-} from './types';
+import type { DateIndex, Game, GameEnd, GamesFile, Team } from '../core/data-files';
+import type { StandingsRow, StandingsSnapshot } from './types';
 import { isRecord } from '../core/is-record';
 
 function isNonEmptyString(value: unknown): value is string {
