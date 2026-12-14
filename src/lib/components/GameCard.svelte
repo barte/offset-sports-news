@@ -65,7 +65,7 @@
 		padding: 1px var(--space-2);
 		border-radius: var(--radius-pill);
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 		font-size: 0.7rem;
 		font-weight: 700;
 		white-space: nowrap;

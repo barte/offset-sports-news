@@ -116,16 +116,6 @@
 	.stack > :global(*) {
 		margin: 0;
 	}
-	.card-head {
-		padding-bottom: var(--space-1);
-		border-bottom: 2px solid var(--color-accent);
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-heading);
-	}
 	.views {
 		display: flex;
 		flex-wrap: wrap;
@@ -143,6 +133,6 @@
 	.views a[aria-current] {
 		background: var(--color-button);
 		border-color: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 	}
 </style>

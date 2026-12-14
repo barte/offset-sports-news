@@ -130,13 +130,5 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 		margin: var(--space-5) 0 var(--space-3);
-		padding-bottom: var(--space-1);
-		border-bottom: 2px solid var(--color-accent);
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-heading);
 	}
 </style>
