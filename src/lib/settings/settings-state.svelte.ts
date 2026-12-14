@@ -1,8 +1,8 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
+import { afterRefresh } from '../core/refresh';
 import {
 	serializeSettings,
-	settingsAfterRefresh,
 	withCutoff,
 	withFollowedTeam,
 	withoutCutoff,
@@ -72,19 +72,16 @@ export class SettingsState {
 		// Re-read when a tab comes back (bfcache restore, tab switch): storage events can be missed.
 		const offRefresh = onSettingsRefresh(target, () => {
 			const stored = readSettings(this.#getStorage);
-			const storedChanged =
-				this.#unsaved &&
-				(stored === null ? null : serializeSettings(stored)) !== this.#storedAtFailure;
-			const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
-			this.current = settingsAfterRefresh({
+			const result = afterRefresh({
 				current: this.current,
 				stored,
+				storedText: stored === null ? null : serializeSettings(stored),
 				unsaved: this.#unsaved,
-				storedChanged,
-				visible
+				storedAtFailure: this.#storedAtFailure,
+				visible: typeof document === 'undefined' || document.visibilityState === 'visible'
 			});
-			// Another tab wrote while this change was unsaved: storage is the source of truth again.
-			if (visible && storedChanged) this.#unsaved = false;
+			this.current = result.value;
+			this.#unsaved = result.unsaved;
 		});
 		return () => {
 			offChanged();
