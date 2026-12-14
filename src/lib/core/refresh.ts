@@ -10,6 +10,7 @@ export interface RefreshState<T> {
 	unsaved: boolean;
 	/** Canonical stored text when that save failed. Only read while `unsaved` is true. */
 	storedAtFailure: string | null;
+	/** The page is visible now; a hidden page changes nothing. */
 	visible: boolean;
 }
 

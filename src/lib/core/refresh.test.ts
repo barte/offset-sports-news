@@ -78,13 +78,18 @@ describe('afterRefresh', () => {
 			})
 		).toEqual({ value: null, unsaved: false }));
 
+	it('keeps an unsaved change while hidden', () =>
+		expect(
+			afterRefresh({ ...base, unsaved: true, storedAtFailure: text(B), visible: false })
+		).toEqual({ value: A, unsaved: true }));
+
 	it('keeps unsaved while hidden even when storage changed', () =>
 		expect(
 			afterRefresh({ ...base, unsaved: true, storedAtFailure: text(A), visible: false })
 		).toEqual({ value: A, unsaved: true }));
 
 	it('ignores storedAtFailure when the last change was saved', () =>
-		expect(afterRefresh({ ...base, unsaved: false, storedAtFailure: 'stale' })).toEqual({
+		expect(afterRefresh({ ...base, unsaved: false, storedAtFailure: text(B) })).toEqual({
 			value: B,
 			unsaved: false
 		}));
