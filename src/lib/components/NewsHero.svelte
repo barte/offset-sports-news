@@ -20,7 +20,9 @@
 		display: flex;
 		align-items: flex-start;
 		border-radius: calc(var(--radius-card) * 1.25);
-		background: #050b16;
+		/* The hero is dark in both themes (it sits on a photo): one navy for its base, shades and panel. */
+		--hero-shade-rgb: 5, 11, 22;
+		background: rgb(var(--hero-shade-rgb));
 		color: #fff;
 		color-scheme: dark;
 		margin-bottom: var(--space-3);
@@ -63,9 +65,9 @@
 		inset: 0;
 		background: radial-gradient(
 			ellipse 60% 90% at 0% 0%,
-			rgba(5, 11, 22, 0.85) 0%,
-			rgba(5, 11, 22, 0.5) 45%,
-			rgba(5, 11, 22, 0) 75%
+			rgba(var(--hero-shade-rgb), 0.85) 0%,
+			rgba(var(--hero-shade-rgb), 0.5) 45%,
+			rgba(var(--hero-shade-rgb), 0) 75%
 		);
 	}
 	.content {
@@ -78,14 +80,14 @@
 		justify-content: space-between;
 		align-items: flex-start;
 		gap: var(--space-3);
-		text-shadow: 0 1px 3px rgba(5, 11, 22, 0.6);
+		text-shadow: 0 1px 3px rgba(var(--hero-shade-rgb), 0.6);
 	}
 	.content.panel {
 		display: block;
 		width: auto;
 		max-width: 30rem;
 		margin: var(--space-4);
-		background: rgba(5, 11, 22, 0.82);
+		background: rgba(var(--hero-shade-rgb), 0.82);
 		border-radius: var(--radius-card);
 	}
 	@media (max-width: 40rem) {
@@ -100,9 +102,9 @@
 		.shade {
 			background: linear-gradient(
 				180deg,
-				rgba(5, 11, 22, 0.88) 0%,
-				rgba(5, 11, 22, 0.72) 45%,
-				rgba(5, 11, 22, 0) 80%
+				rgba(var(--hero-shade-rgb), 0.88) 0%,
+				rgba(var(--hero-shade-rgb), 0.72) 45%,
+				rgba(var(--hero-shade-rgb), 0) 80%
 			);
 		}
 	}

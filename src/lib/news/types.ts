@@ -4,9 +4,16 @@ export type NhlRule =
 	| { kind: 'categoryEquals'; category: string }
 	| { kind: 'linkPathContains'; text: string };
 
+/** A source's text color per theme, as `#rrggbb`. */
+export interface SourceColor {
+	light: string;
+	dark: string;
+}
+
 export interface NewsSource {
 	id: string;
 	name: string;
+	color: SourceColor;
 	url: string;
 	fullText: boolean;
 	nhlRule: NhlRule;

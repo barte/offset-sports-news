@@ -2,12 +2,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
+	import SourceName from '../../lib/components/SourceName.svelte';
 	import { formatArticleTime } from '../../lib/format';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { parsePageParam } from '../../lib/news/paging';
 	import { findReadableArticle } from '../../lib/news/select';
-	import { NHL_SOURCE_IDS, NHL_SOURCES } from '../../lib/news/sources';
+	import { NHL_SOURCE_IDS, sourceName } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
@@ -35,11 +36,7 @@
 			: findReadableArticle(articles as Article[], id, cutoffInstant, NHL_SOURCE_IDS)
 	);
 
-	const sourceName = $derived(
-		article === null
-			? ''
-			: (NHL_SOURCES.find((source) => source.id === article.sourceId)?.name ?? article.sourceId)
-	);
+	const readOnName = $derived(article === null ? '' : sourceName(article.sourceId));
 	const timeText = $derived(article === null ? '' : formatArticleTime(article.published));
 
 	$effect(() => {
@@ -70,7 +67,7 @@
 	</p>
 	<article class="card">
 		<h1>{article.title}</h1>
-		<p class="meta">{sourceName} · {timeText}</p>
+		<p class="meta"><SourceName sourceId={article.sourceId} /> · {timeText}</p>
 		{#if article.contentHtml !== null}
 			<p class="note">Links in the article open other sites, which may show spoilers.</p>
 			<div class="content">
@@ -85,7 +82,7 @@
 			<p class="read">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a class="button" href={article.link} target="_blank" rel="noopener noreferrer">
-					Read on {sourceName}
+					Read on {readOnName}
 				</a>
 			</p>
 			<p class="note">Opens the original site, which may show spoilers.</p>
@@ -142,7 +139,7 @@
 		padding: var(--space-2) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 		font-weight: 700;
 		text-decoration: none;
 	}

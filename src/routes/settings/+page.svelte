@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
+	import SourceName from '../../lib/components/SourceName.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
 	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
@@ -107,7 +108,7 @@
 					checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
 					onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
 				/>
-				{source.name}
+				<SourceName sourceId={source.id} />
 			</label>
 		{/each}
 	</div>
@@ -147,14 +148,6 @@
 	}
 	.card-head {
 		margin: 0 0 var(--space-3);
-		padding-bottom: var(--space-1);
-		border-bottom: 2px solid var(--color-accent);
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-heading);
 	}
 	.outline {
 		font: inherit;
@@ -196,7 +189,7 @@
 	}
 	.segmented input:checked + span {
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 	}
 	.segmented input:focus-visible + span {
 		/* Inset double ring: contrasts with both the checked and unchecked state, and is not clipped. */

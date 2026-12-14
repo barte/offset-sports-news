@@ -12,7 +12,7 @@ import type { LeagueAdapter } from './adapters/league';
 import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
-import { isSvgLogo } from './transform/logo';
+import { isSvgLogo, parseLogoIndex, type LogoIndex } from './transform/logo';
 import { cropLogo } from './transform/svg-bounds';
 
 /** A reused schedule or games set older than this is dropped. */
@@ -20,7 +20,7 @@ export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
 const DAYS_BACK = DATA_WINDOW_DAYS;
 /** Upcoming correctness depends on this being at least UPCOMING_DAYS; Watch's isBeyondGamesData assumes it equals it. */
 const DAYS_AHEAD = UPCOMING_DAYS;
-/** Stop fetching standings for the rest of a run after this many failures in a row. */
+/** Stop fetching standings or logos for the rest of a run after this many failures in a row. */
 const MAX_CONSECUTIVE_FAILURES = 3;
 
 type LeagueDeps = Pick<PipelineDeps, 'readPrevious' | 'log'>;
@@ -265,32 +265,62 @@ function collectAbbrevs(prefix: string, files: ReadonlyMap<string, string>): str
 async function writeLogos(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
-	files: Map<string, string>
+	files: Map<string, string>,
+	now: Date
 ): Promise<void> {
+	const leagueId = adapter.league.id;
+	const indexPath = `${leagueId}/logos/index.json`;
+	let abbrevs = collectAbbrevs(leagueId, files);
+	if (abbrevs.length === 0) {
+		// No games or standings this run: keep the teams the previous run had logos for.
+		const previousIndex = await deps.readPrevious(indexPath);
+		abbrevs = (previousIndex === null ? null : parseLogoIndex(tryParse(previousIndex))) ?? [];
+		if (abbrevs.length > 0)
+			deps.log(`logos: no teams this run, using ${abbrevs.length} from the previous logo index`);
+	}
 	let reused = 0;
 	let fetched = 0;
 	let missing = 0;
-	for (const abbrev of collectAbbrevs(adapter.league.id, files)) {
+	let failures = 0;
+	const written = new Set<string>();
+	for (const abbrev of abbrevs) {
 		for (const variant of LOGO_VARIANTS) {
-			const path = logoPath(abbrev, variant)!;
+			const path = logoPath(leagueId, abbrev, variant)!;
 			const previous = await deps.readPrevious(path);
 			if (previous !== null && isSvgLogo(previous)) {
 				// Cropping is idempotent, so copies saved before cropping existed get cropped too.
 				files.set(path, cropLogo(previous));
+				written.add(abbrev);
 				reused++;
+				continue;
+			}
+			// After repeated failures the logo host is likely down: stop fetching, keep reusing.
+			if (failures >= MAX_CONSECUTIVE_FAILURES) {
+				missing++;
 				continue;
 			}
 			const logo = await adapter.fetchLogo(abbrev, variant);
 			if (logo === null) {
 				deps.log(`logos: ${abbrev} ${variant} unavailable, skipping`);
 				missing++;
+				failures++;
+				if (failures === MAX_CONSECUTIVE_FAILURES)
+					deps.log(
+						`logos: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
+					);
 			} else {
 				files.set(path, cropLogo(logo));
+				written.add(abbrev);
 				fetched++;
+				failures = 0;
 			}
 		}
 	}
 	deps.log(`logos: reused ${reused}, fetched ${fetched}, missing ${missing}`);
+	if (written.size > 0) {
+		const index: LogoIndex = { generatedAt: now.toISOString(), abbrevs: [...written].sort() };
+		files.set(indexPath, JSON.stringify(index));
+	}
 }
 
 /**
@@ -310,6 +340,6 @@ export async function buildLeagueFiles(
 	// Games are only served alongside a schedule: without schedule.json the cutoff falls back and no results show.
 	if (written) await writeGames(adapter, deps, files, games, from, to, now);
 	await writeStandings(adapter, deps, files, gameDays, today, now);
-	await writeLogos(adapter, deps, files);
+	await writeLogos(adapter, deps, files, now);
 	return files;
 }

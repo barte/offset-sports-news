@@ -20,6 +20,7 @@
 	--color-accent: #c8102e;
 	--color-accent-text: #c8102e;
 	--color-button: #c8102e;
+	--color-on-button: #ffffff;
 	--color-on-bar: #ffffff;
 	--color-on-bar-muted: #cbd5e1;
 	--color-brand-accent: #ff4757;
@@ -38,6 +39,7 @@
 	--color-accent: #e5384f;
 	--color-accent-text: #ff5a6e;
 	--color-button: #c8102e;
+	--color-on-button: #ffffff;
 	--color-on-bar: #ffffff;
 	--color-on-bar-muted: #cbd5e1;
 	--color-brand-accent: #ff4757;
@@ -69,6 +71,18 @@ body {
 
 a {
 	color: var(--color-accent-text);
+}
+
+/* Card section heading: display font, uppercase, accent underline. Layout and margins stay with each page. */
+.card-head {
+	padding-bottom: var(--space-1);
+	border-bottom: 2px solid var(--color-accent);
+	font-family: var(--font-display);
+	font-weight: 700;
+	font-size: 1.125rem;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--color-heading);
 }
 
 :focus-visible {

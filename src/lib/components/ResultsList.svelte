@@ -1,38 +1,26 @@
 <script lang="ts">
-	import type { ResultGame } from '../core/games';
-	import { finalLabel } from '../format';
+	import { isLoser, type ResultGame } from '../core/games';
+	import { resultStatusLabel } from '../format';
 	import TeamLogo from './TeamLogo.svelte';
 
-	let { games }: { games: readonly ResultGame[] } = $props();
+	let { leagueId, games }: { leagueId: string; games: readonly ResultGame[] } = $props();
 </script>
 
 <ul class="cards">
 	{#each games as game (game.id)}
 		{@const outcome = game.outcome}
 		<li class="card">
-			<div
-				class="row"
-				class:lost={outcome.kind === 'final' && outcome.awayScore < outcome.homeScore}
-			>
-				<TeamLogo abbrev={game.away.abbrev} size={22} />
+			<div class="row" class:lost={isLoser(outcome, 'away')}>
+				<TeamLogo {leagueId} abbrev={game.away.abbrev} size={22} />
 				<span class="name">{game.away.name}</span>
 				{#if outcome.kind === 'final'}<span class="score">{outcome.awayScore}</span>{/if}
 			</div>
-			<div
-				class="row"
-				class:lost={outcome.kind === 'final' && outcome.homeScore < outcome.awayScore}
-			>
-				<TeamLogo abbrev={game.home.abbrev} size={22} />
+			<div class="row" class:lost={isLoser(outcome, 'home')}>
+				<TeamLogo {leagueId} abbrev={game.home.abbrev} size={22} />
 				<span class="name">{game.home.name}</span>
 				{#if outcome.kind === 'final'}<span class="score">{outcome.homeScore}</span>{/if}
 			</div>
-			<div class="status">
-				{outcome.kind === 'final'
-					? finalLabel(outcome.end)
-					: outcome.kind === 'postponed'
-						? 'Postponed'
-						: 'Not final'}
-			</div>
+			<div class="status">{resultStatusLabel(outcome)}</div>
 		</li>
 	{/each}
 </ul>

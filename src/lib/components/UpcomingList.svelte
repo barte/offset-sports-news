@@ -3,7 +3,7 @@
 	import { formatGameDate } from '../format';
 	import GameCard from './GameCard.svelte';
 
-	let { days }: { days: readonly UpcomingDay[] } = $props();
+	let { leagueId, days }: { leagueId: string; days: readonly UpcomingDay[] } = $props();
 </script>
 
 {#if days.length === 0}
@@ -13,7 +13,7 @@
 		<h3 class="date">{formatGameDate(day.gameDate)}</h3>
 		<ul class="cards">
 			{#each day.games as game (game.id)}
-				<GameCard {game} />
+				<GameCard {leagueId} {game} />
 			{/each}
 		</ul>
 	{/each}

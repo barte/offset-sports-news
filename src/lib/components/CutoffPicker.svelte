@@ -91,7 +91,7 @@
 		/* Same 1px border as outline buttons, so buttons side by side have the same height. */
 		border: 1px solid var(--color-button);
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 		font-weight: 700;
 		cursor: pointer;
 	}

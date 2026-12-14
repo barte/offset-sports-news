@@ -8,7 +8,8 @@ import {
 	formatPointPct,
 	formatShortGameDate,
 	formatSigned,
-	finalLabel
+	finalLabel,
+	resultStatusLabel
 } from './format';
 
 describe('formatGameDate', () => {
@@ -117,4 +118,16 @@ describe('finalLabel', () => {
 	] as const)('labels %s as %s', (end, expected) => {
 		expect(finalLabel(end)).toBe(expected);
 	});
+});
+
+describe('resultStatusLabel', () => {
+	it.each([
+		[{ kind: 'final', awayScore: 1, homeScore: 2, end: 'REG' }, 'Final'],
+		[{ kind: 'final', awayScore: 3, homeScore: 2, end: 'OT' }, 'Final/OT'],
+		[{ kind: 'final', awayScore: 2, homeScore: 3, end: 'SO' }, 'Final/SO'],
+		[{ kind: 'postponed' }, 'Postponed'],
+		[{ kind: 'notFinal' }, 'Not final']
+	] as const)('labels %o as %s', (outcome, expected) =>
+		expect(resultStatusLabel(outcome)).toBe(expected)
+	);
 });
