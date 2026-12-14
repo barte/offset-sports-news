@@ -1,6 +1,8 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
 import {
+	serializeSettings,
+	settingsAfterRefresh,
 	withCutoff,
 	withFollowedTeam,
 	withoutCutoff,
@@ -13,6 +15,10 @@ import { onSettingsChanged, onSettingsRefresh, readSettings, writeSettings } fro
 export class SettingsState {
 	current = $state<Settings | null>(null);
 	readonly #getStorage: () => Storage | null;
+	/** The last change couldn't be stored (e.g. storage blocked), so storage doesn't reflect it. */
+	#unsaved = false;
+	/** What storage held when that save failed; a later difference means another tab wrote. */
+	#storedAtFailure: string | null = null;
 
 	constructor(getStorage: () => Storage | null) {
 		this.#getStorage = getStorage;
@@ -22,38 +28,63 @@ export class SettingsState {
 	// If the write fails, the in-memory value is kept for this session: the user acted.
 	setCutoff(leagueId: string, date: GameDate): void {
 		this.current = withCutoff(this.current, leagueId, date);
-		writeSettings(this.#getStorage, this.current);
+		this.#save();
 	}
 
 	clearCutoff(leagueId: string): void {
 		this.current = withoutCutoff(this.current, leagueId);
-		writeSettings(this.#getStorage, this.current);
+		this.#save();
 	}
 
 	setSourceEnabled(sourceId: string, enabled: boolean): void {
 		this.current = withSourceEnabled(this.current, sourceId, enabled);
-		writeSettings(this.#getStorage, this.current);
+		this.#save();
 	}
 
 	setFollowedTeam(leagueId: string, abbrev: string, followed: boolean): void {
 		this.current = withFollowedTeam(this.current, leagueId, abbrev, followed);
-		writeSettings(this.#getStorage, this.current);
+		this.#save();
 	}
 
 	setRacePicks(leagueId: string, on: boolean): void {
 		this.current = withRacePicks(this.current, leagueId, on);
-		writeSettings(this.#getStorage, this.current);
+		this.#save();
+	}
+
+	#save(): void {
+		this.#unsaved = !writeSettings(this.#getStorage, this.current);
+		if (this.#unsaved) this.#storedAtFailure = this.#readStoredText();
+	}
+
+	/** Stored settings in canonical form, or null when there are none (or they can't be read). */
+	#readStoredText(): string | null {
+		const stored = readSettings(this.#getStorage);
+		return stored === null ? null : serializeSettings(stored);
 	}
 
 	/** Follows changes made in other tabs. Returns an unsubscribe function. */
 	connect(target: EventTarget): () => void {
 		const offChanged = onSettingsChanged(target, (settings) => {
 			this.current = settings;
+			// Another tab stored settings, so storage is the source of truth again.
+			this.#unsaved = false;
 		});
 		// Re-read when a tab comes back (bfcache restore, tab switch): storage events can be missed.
 		const offRefresh = onSettingsRefresh(target, () => {
-			if (typeof document !== 'undefined' && document.visibilityState !== 'visible') return;
-			this.current = readSettings(this.#getStorage);
+			const stored = readSettings(this.#getStorage);
+			const storedChanged =
+				this.#unsaved &&
+				(stored === null ? null : serializeSettings(stored)) !== this.#storedAtFailure;
+			const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
+			this.current = settingsAfterRefresh({
+				current: this.current,
+				stored,
+				unsaved: this.#unsaved,
+				storedChanged,
+				visible
+			});
+			// Another tab wrote while this change was unsaved: storage is the source of truth again.
+			if (visible && storedChanged) this.#unsaved = false;
 		});
 		return () => {
 			offChanged();
