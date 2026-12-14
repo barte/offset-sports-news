@@ -1,11 +1,12 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
 import {
+	serializeSettings,
+	settingsAfterRefresh,
 	withCutoff,
 	withFollowedTeam,
 	withoutCutoff,
 	withRacePicks,
-	settingsAfterRefresh,
 	withSourceEnabled,
 	type Settings
 } from '../core/settings';
@@ -16,6 +17,8 @@ export class SettingsState {
 	readonly #getStorage: () => Storage | null;
 	/** The last change couldn't be stored (e.g. storage blocked), so storage doesn't reflect it. */
 	#unsaved = false;
+	/** What storage held when that save failed; a later difference means another tab wrote. */
+	#storedAtFailure: string | null = null;
 
 	constructor(getStorage: () => Storage | null) {
 		this.#getStorage = getStorage;
@@ -50,6 +53,13 @@ export class SettingsState {
 
 	#save(): void {
 		this.#unsaved = !writeSettings(this.#getStorage, this.current);
+		if (this.#unsaved) this.#storedAtFailure = this.#readStoredText();
+	}
+
+	/** Stored settings in canonical form, or null when there are none (or they can't be read). */
+	#readStoredText(): string | null {
+		const stored = readSettings(this.#getStorage);
+		return stored === null ? null : serializeSettings(stored);
 	}
 
 	/** Follows changes made in other tabs. Returns an unsubscribe function. */
@@ -61,12 +71,20 @@ export class SettingsState {
 		});
 		// Re-read when a tab comes back (bfcache restore, tab switch): storage events can be missed.
 		const offRefresh = onSettingsRefresh(target, () => {
+			const stored = readSettings(this.#getStorage);
+			const storedChanged =
+				this.#unsaved &&
+				(stored === null ? null : serializeSettings(stored)) !== this.#storedAtFailure;
+			const visible = typeof document === 'undefined' || document.visibilityState === 'visible';
 			this.current = settingsAfterRefresh({
 				current: this.current,
-				stored: readSettings(this.#getStorage),
+				stored,
 				unsaved: this.#unsaved,
-				visible: typeof document === 'undefined' || document.visibilityState === 'visible'
+				storedChanged,
+				visible
 			});
+			// Another tab wrote while this change was unsaved: storage is the source of truth again.
+			if (visible && storedChanged) this.#unsaved = false;
 		});
 		return () => {
 			offChanged();

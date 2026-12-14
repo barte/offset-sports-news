@@ -192,21 +192,44 @@ describe('watch settings', () => {
 describe('settingsAfterRefresh', () => {
 	const A = withCutoff(null, 'nhl', '2026-12-10' as GameDate);
 	const B = withCutoff(null, 'nhl', '2026-12-12' as GameDate);
+	const base = { current: A, stored: B, unsaved: false, storedChanged: false, visible: true };
 
 	it('takes the stored settings when the page is visible and the last change was saved', () =>
-		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: false, visible: true })).toBe(B));
+		expect(settingsAfterRefresh(base)).toBe(B));
 	it('clears here when storage was cleared elsewhere and the last change was saved', () =>
-		expect(
-			settingsAfterRefresh({ current: A, stored: null, unsaved: false, visible: true })
-		).toBeNull());
+		expect(settingsAfterRefresh({ ...base, stored: null })).toBeNull());
 	it('keeps the current settings while the page is hidden', () =>
-		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: false, visible: false })).toBe(
-			A
-		));
+		expect(settingsAfterRefresh({ ...base, visible: false })).toBe(A));
 	it('keeps a change that could not be saved when storage is empty', () =>
-		expect(settingsAfterRefresh({ current: A, stored: null, unsaved: true, visible: true })).toBe(
-			A
-		));
+		expect(settingsAfterRefresh({ ...base, stored: null, unsaved: true })).toBe(A));
 	it('keeps a change that could not be saved over older stored settings', () =>
-		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: true, visible: true })).toBe(A));
+		expect(settingsAfterRefresh({ ...base, unsaved: true })).toBe(A));
+	it('keeps an unsaved change while the page is hidden', () =>
+		expect(settingsAfterRefresh({ ...base, unsaved: true, visible: false })).toBe(A));
+	it('takes storage over an unsaved change once another tab has written since', () => {
+		const earlier = withCutoff(null, 'nhl', '2026-12-08' as GameDate);
+		const later = withCutoff(null, 'nhl', '2026-12-12' as GameDate);
+		expect(
+			settingsAfterRefresh({
+				...base,
+				current: later,
+				stored: earlier,
+				unsaved: true,
+				storedChanged: true
+			})
+		).toBe(earlier);
+		expect(
+			settingsAfterRefresh({
+				...base,
+				current: later,
+				stored: null,
+				unsaved: true,
+				storedChanged: true
+			})
+		).toBeNull();
+	});
+	it('waits for a visible page before taking storage that changed since an unsaved change', () =>
+		expect(
+			settingsAfterRefresh({ ...base, unsaved: true, storedChanged: true, visible: false })
+		).toBe(A));
 });
