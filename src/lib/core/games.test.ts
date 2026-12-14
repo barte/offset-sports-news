@@ -9,10 +9,12 @@ import {
 	isOlderThanWindow,
 	pickResultsDate,
 	resultsDates,
+	selectGameDay,
 	selectResults,
 	selectUpcoming,
 	stepForwardTarget,
-	upcomingDates
+	upcomingDates,
+	watchFileDates
 } from './games';
 
 const gd = (s: string): GameDate => s as GameDate;
@@ -180,6 +182,62 @@ describe('upcoming', () => {
 		expect(days.map((d) => d.gameDate)).toEqual(['2026-12-08', '2026-12-09']);
 		expect(days[0].games.map((g) => g.id)).toEqual([1, 2, 3]);
 	});
+});
+
+describe('selectGameDay', () => {
+	const day = gd('2026-12-08');
+	const on = (over: Partial<Game> & { id: number }): Game => game({ gameDate: day, ...over });
+	it('returns the regular games sorted by start then id, with only id, start and teams', () => {
+		const pick = selectGameDay(
+			file(day, [
+				on({ id: 3, startTimeUTC: '2026-12-09T01:00:00Z' }),
+				on({ id: 2, startTimeUTC: '2026-12-09T00:00:00Z' }),
+				on({ id: 1, startTimeUTC: '2026-12-09T00:00:00Z' })
+			])
+		);
+		expect(pick.kind).toBe('regular');
+		if (pick.kind !== 'regular') return;
+		expect(pick.games.map((g) => g.id)).toEqual([1, 2, 3]);
+		expect(Object.keys(pick.games[0]).sort()).toEqual(['away', 'home', 'id', 'startTimeUTC']);
+	});
+	it('drops postponed games, invalid starts and games of another date', () =>
+		expect(
+			selectGameDay(
+				file(day, [
+					on({ id: 1, status: 'postponed' }),
+					on({ id: 2, startTimeUTC: 'soon' }),
+					game({ id: 3, gameDate: gd('2026-12-09') }),
+					on({ id: 4 })
+				])
+			)
+		).toEqual({ kind: 'regular', games: [expect.objectContaining({ id: 4 })] }));
+	it('reports a day of only non-regular-season games', () =>
+		expect(selectGameDay(file(day, [on({ id: 1, regularSeason: false })]))).toEqual({
+			kind: 'notRegularSeason'
+		}));
+	it('keeps a day of only postponed regular games as an empty regular day', () =>
+		expect(selectGameDay(file(day, [on({ id: 1, status: 'postponed' })]))).toEqual({
+			kind: 'regular',
+			games: []
+		}));
+});
+
+describe('watchFileDates', () => {
+	const idx = index(['2026-12-08', '2026-12-14', '2026-12-15', '2026-12-20']);
+	it('adds a next game day beyond the upcoming range when the index has it', () =>
+		expect(watchFileDates(idx, D, gd('2026-12-20'))).toEqual([
+			'2026-12-08',
+			'2026-12-14',
+			'2026-12-20'
+		]));
+	it('does not add a next game day missing from the index', () =>
+		expect(watchFileDates(idx, D, gd('2026-12-21'))).toEqual(['2026-12-08', '2026-12-14']));
+	it('does not repeat a next game day inside the range', () =>
+		expect(watchFileDates(idx, D, gd('2026-12-08'))).toEqual(['2026-12-08', '2026-12-14']));
+	it('returns the range when the next game day is unknown', () =>
+		expect(watchFileDates(idx, D, null)).toEqual(['2026-12-08', '2026-12-14']));
+	it('returns nothing for a null index', () =>
+		expect(watchFileDates(null, D, gd('2026-12-08'))).toEqual([]));
 });
 
 describe('stepForwardTarget', () => {

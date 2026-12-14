@@ -6,6 +6,8 @@ export interface LeagueConfig {
 	name: string;
 	/** IANA time zone in which the league's game dates are defined. */
 	timeZone: string;
+	/** Regular-season games per team, for "games left" in the playoff race. */
+	regularSeasonGames: number;
 }
 
 export interface ScheduleFile {

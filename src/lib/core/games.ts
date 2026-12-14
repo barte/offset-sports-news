@@ -100,28 +100,56 @@ export function upcomingDates(index: DateIndex | null, cutoff: GameDate): GameDa
 	return index.dates.filter((d) => inUpcomingRange(d, cutoff)).sort(compareStrings);
 }
 
+/** Regular-season, not postponed, with a valid start, sorted by start then id; teams and start only. */
+function eligibleGames(file: GamesFile): UpcomingGame[] {
+	return file.games
+		.filter((g) => g.gameDate === file.gameDate && g.regularSeason && g.status !== 'postponed')
+		.flatMap((g) => {
+			const start = startMs(g);
+			return start === null ? [] : [{ game: g, start }];
+		})
+		.sort((a, b) => a.start - b.start || a.game.id - b.game.id)
+		.map(({ game }): UpcomingGame => ({
+			id: game.id,
+			startTimeUTC: game.startTimeUTC,
+			away: copyTeam(game.away),
+			home: copyTeam(game.home)
+		}));
+}
+
 export function selectUpcoming(files: readonly GamesFile[], cutoff: GameDate): UpcomingDay[] {
 	const days: UpcomingDay[] = [];
 	const sortedFiles = files
 		.filter((f) => inUpcomingRange(f.gameDate, cutoff))
 		.sort((a, b) => compareStrings(a.gameDate, b.gameDate));
 	for (const file of sortedFiles) {
-		const games = file.games
-			.filter((g) => g.gameDate === file.gameDate && g.regularSeason && g.status !== 'postponed')
-			.flatMap((g) => {
-				const start = startMs(g);
-				return start === null ? [] : [{ game: g, start }];
-			})
-			.sort((a, b) => a.start - b.start || a.game.id - b.game.id)
-			.map(({ game }): UpcomingGame => ({
-				id: game.id,
-				startTimeUTC: game.startTimeUTC,
-				away: copyTeam(game.away),
-				home: copyTeam(game.home)
-			}));
+		const games = eligibleGames(file);
 		if (games.length > 0) days.push({ gameDate: file.gameDate, games });
 	}
 	return days;
+}
+
+export type GameDayPick = { kind: 'regular'; games: UpcomingGame[] } | { kind: 'notRegularSeason' };
+
+/** One game day for Games to watch: the same games Upcoming would list, never a score. */
+export function selectGameDay(file: GamesFile): GameDayPick {
+	const games = eligibleGames(file);
+	const offSeason = file.games.some((g) => g.gameDate === file.gameDate && !g.regularSeason);
+	return games.length === 0 && offSeason
+		? { kind: 'notRegularSeason' }
+		: { kind: 'regular', games };
+}
+
+/** The games files the Watch page needs: the upcoming range, plus the next game day if it lies beyond it. */
+export function watchFileDates(
+	index: DateIndex | null,
+	cutoff: GameDate,
+	nextGameDate: GameDate | null
+): GameDate[] {
+	if (index === null) return [];
+	const dates = new Set(upcomingDates(index, cutoff));
+	if (nextGameDate !== null && index.dates.includes(nextGameDate)) dates.add(nextGameDate);
+	return [...dates].sort(compareStrings);
 }
 
 export function stepForwardTarget(cutoff: Cutoff | null, today: GameDate): GameDate | null {
