@@ -8,6 +8,14 @@ describe('isSvgLogo', () => {
 	it('accepts an SVG document', () => expect(isSvgLogo(SVG)).toBe(true));
 	it('accepts an XML prolog and surrounding whitespace', () =>
 		expect(isSvgLogo(`\n<?xml version="1.0"?>\n${SVG}\n`)).toBe(true));
+	it('accepts several paths with fill and fill-rule, closed or self-closing, across lines', () =>
+		expect(
+			isSvgLogo(
+				'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10">\n' +
+					'  <path fill="#fff" fill-rule="evenodd" d="M0 0h1"/>\n' +
+					'  <path fill="#000" d="M1 1h1"></path>\n</svg>'
+			)
+		).toBe(true));
 	it.each([
 		['empty', ''],
 		['HTML error page', '<!doctype html><html><body>Not found</body></html>'],
@@ -15,7 +23,29 @@ describe('isSvgLogo', () => {
 		['unterminated', '<svg xmlns="http://www.w3.org/2000/svg">'],
 		['script', SVG.replace('<path', '<script>alert(1)</script><path')],
 		['foreignObject', SVG.replace('<path', '<foreignObject></foreignObject><path')],
-		['too large', SVG.replace('M0 0h1', 'M0 0h1'.repeat(20_000))]
+		['too large', SVG.replace('M0 0h1', 'M0 0h1'.repeat(20_000))],
+		['an on* handler on svg', SVG.replace('<svg ', '<svg onload="alert(1)" ')],
+		['an on* handler on path', SVG.replace('<path ', '<path onclick="x()" ')],
+		['a link', SVG.replace('<path', '<a href="javascript:alert(1)"><path d="M0 0"/></a><path')],
+		['set', SVG.replace('<path', '<set attributeName="fill" to="red"/><path')],
+		['animate', SVG.replace('<path', '<animate attributeName="d"/><path')],
+		['g', SVG.replace('<path d="M0 0h1"/>', '<g><path d="M0 0h1"/></g>')],
+		['style element', SVG.replace('<path', '<style>*{}</style><path')],
+		['style attribute', SVG.replace('<path ', '<path style="fill:red" ')],
+		['xlink:href', SVG.replace('<path ', '<path xlink:href="#x" ')],
+		['an id attribute', SVG.replace('<path ', '<path id="p" ')],
+		['a comment', SVG.replace('<path', '<!-- x --><path')],
+		['a doctype', `<!DOCTYPE svg [<!ENTITY x "y">]>${SVG}`],
+		['CDATA', SVG.replace('<path', '<![CDATA[x]]><path')],
+		['a stylesheet instruction', `<?xml version="1.0"?><?xml-stylesheet href="x.css"?>${SVG}`],
+		['text content', SVG.replace('<path', 'hello<path')],
+		['a single-quoted value', SVG.replace('d="M0 0h1"', "d='M0 0h1'")],
+		['an attribute without a value', SVG.replace('<path ', '<path hidden ')],
+		['upper-case SVG', SVG.replace('<svg', '<SVG').replace('</svg>', '</SVG>')],
+		['two roots', SVG + SVG],
+		['content after the root', SVG + '<path d="M0 0"/>'],
+		['a second svg closing tag', SVG.replace('</svg>', '</svg><path d="M0 0"/></svg>')],
+		['a nested svg', SVG.replace('<path', '<svg><path d="M0 0"/></svg><path')]
 	])('rejects %s', (_, text) => expect(isSvgLogo(text)).toBe(false));
 });
 
