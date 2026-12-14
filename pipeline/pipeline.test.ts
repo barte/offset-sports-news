@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ScheduleFile } from '../src/lib/core/data-files';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
-import type { ScheduleFile } from '../src/lib/leagues/types';
 import type { Article, NewsIndex } from '../src/lib/news/types';
 import { NHL_TEAM_COUNT } from './transform/nhl-standings';
 import { runPipeline, type PipelineDeps } from './pipeline';

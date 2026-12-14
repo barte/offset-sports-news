@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { Game, GamesFile, DateIndex } from '../leagues/types';
+import type { Game, GamesFile, DateIndex } from './data-files';
 import type { GameDate } from './game-date';
 import {
 	DATA_WINDOW_DAYS,

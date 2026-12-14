@@ -111,4 +111,6 @@ describe('parseNhlStandings', () => {
 		expect(parseNhlStandings(null, D)).toBeNull();
 		expect(parseNhlStandings({ standings: 'x' }, D)).toBeNull();
 	});
+
+	it('rejects an array body', () => expect(parseNhlStandings([], D)).toBeNull());
 });

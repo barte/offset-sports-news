@@ -1,18 +1,8 @@
+import type { DateIndex, Game, GameEnd, GamesFile, Team } from '../core/data-files';
 import { isGameDate, type GameDate } from '../core/game-date';
 import { parseInstant } from '../core/instant';
-import type {
-	DateIndex,
-	Game,
-	GameEnd,
-	GamesFile,
-	StandingsRow,
-	StandingsSnapshot,
-	Team
-} from './types';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
+import { isRecord } from '../core/is-record';
+import type { StandingsRow, StandingsSnapshot } from './types';
 
 function isNonEmptyString(value: unknown): value is string {
 	return typeof value === 'string' && value.length > 0;

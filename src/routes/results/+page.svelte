@@ -4,6 +4,7 @@
 	import ResultsList from '../../lib/components/ResultsList.svelte';
 	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
+	import type { DateIndex, GamesFile } from '../../lib/core/data-files';
 	import type { GameDate } from '../../lib/core/game-date';
 	import {
 		isOlderThanWindow,
@@ -13,7 +14,6 @@
 	} from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import { nhl } from '../../lib/leagues/nhl';
-	import type { DateIndex, GamesFile } from '../../lib/leagues/types';
 	import { parseDateIndex, parseGamesFile } from '../../lib/leagues/validate';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';

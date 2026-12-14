@@ -1,4 +1,4 @@
-import type { Team } from './types';
+import type { Team } from '../core/data-files';
 
 /** The 32 NHL teams, sorted by full name. Names match the standings data's teamName. */
 export const NHL_TEAMS: readonly Team[] = [

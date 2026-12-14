@@ -1,8 +1,9 @@
 import type { GameDay } from '../src/lib/core/cutoff';
+import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
+import { isRecord } from '../src/lib/core/is-record';
 import { isTeamAbbrev, logoPath, type LogoVariant } from '../src/lib/leagues/logos';
-import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/leagues/types';
 import {
 	parseDateIndex,
 	parseGamesFile,
@@ -31,10 +32,6 @@ function tryParse(text: string): unknown {
 	} catch {
 		return undefined;
 	}
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Game days of a previous schedule.json, or null unless every entry is well-formed. */
