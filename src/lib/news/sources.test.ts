@@ -1,23 +1,49 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { contrastRatio } from '../contrast';
-import { findSource, NHL_SOURCE_IDS, NHL_SOURCES, sourceStyle } from './sources';
+import { findSource, NHL_SOURCE_IDS, NHL_SOURCES, sourceName, sourceStyle } from './sources';
 
 // Read from disk: Vitest turns a `?raw` CSS import into an empty string.
 const css = readFileSync(new URL('../styles/global.css', import.meta.url), 'utf8');
 const THEMES = ['light', 'dark'] as const;
-const THEME_BLOCK_START: Record<(typeof THEMES)[number], string> = {
-	light: ":root,\n:root[data-theme='light'] {",
-	dark: ":root[data-theme='dark'] {"
+type Theme = (typeof THEMES)[number];
+// Tolerant of whitespace, line endings and quote style, so a reformat doesn't break the lookup.
+const THEME_BLOCK_START: Record<Theme, RegExp> = {
+	light: /:root\s*,\s*:root\[data-theme=['"]light['"]\]\s*\{/,
+	dark: /:root\[data-theme=['"]dark['"]\]\s*\{/
 };
 
-/** The `#rrggbb` value of `--<name>` in a theme block of global.css, or '' if it isn't there. */
-function themeVar(theme: (typeof THEMES)[number], name: string): string {
-	const start = css.indexOf(THEME_BLOCK_START[theme]);
-	if (start === -1) return '';
-	const block = css.slice(start, css.indexOf('}', start));
+/** The `#rrggbb` value of `--<name>` in a theme block of a stylesheet, or '' if it isn't there. */
+function themeVarIn(sheet: string, theme: Theme, name: string): string {
+	const match = THEME_BLOCK_START[theme].exec(sheet);
+	if (match === null) return '';
+	const start = match.index + match[0].length;
+	const block = sheet.slice(start, sheet.indexOf('}', start));
 	return new RegExp(`--${name}:\\s*(#[0-9a-fA-F]{6})\\s*;`).exec(block)?.[1] ?? '';
 }
+
+function themeVar(theme: Theme, name: string): string {
+	return themeVarIn(css, theme, name);
+}
+
+describe('themeVarIn (test helper)', () => {
+	it('reads a theme block written with CRLF line endings', () => {
+		const sheet = ":root,\r\n:root[data-theme='light'] {\r\n\t--color-card: #ffffff;\r\n}\r\n";
+		expect(themeVarIn(sheet, 'light', 'color-card')).toBe('#ffffff');
+	});
+	it('reads a reformatted selector', () => {
+		const sheet =
+			':root, :root[data-theme="light"]{--color-bg:#f2f4f8;}\n:root[data-theme="dark"]{--color-bg:#0b1220;}';
+		expect(themeVarIn(sheet, 'light', 'color-bg')).toBe('#f2f4f8');
+		expect(themeVarIn(sheet, 'dark', 'color-bg')).toBe('#0b1220');
+	});
+	it('returns an empty string when the block or variable is missing', () => {
+		expect(themeVarIn('body { color: red; }', 'dark', 'color-bg')).toBe('');
+		expect(
+			themeVarIn(":root[data-theme='dark'] { --color-card: #131c2e; }", 'dark', 'color-bg')
+		).toBe('');
+	});
+});
 
 const APPROVED: [string, boolean][] = [
 	['dailyfaceoff', true],
@@ -86,7 +112,14 @@ describe('findSource', () => {
 });
 
 describe('sourceStyle', () => {
-	it('builds the inline style for a listed source', () =>
-		expect(sourceStyle('cbs')).toBe('--source-light: #15803d; --source-dark: #4ade80'));
-	it('gives no inline style for an unknown source', () => expect(sourceStyle('nope')).toBeNull());
+	it('builds the inline style from a source', () =>
+		expect(sourceStyle(NHL_SOURCES.find((s) => s.id === 'cbs')!)).toBe(
+			'--source-light: #15803d; --source-dark: #4ade80'
+		));
+});
+
+describe('sourceName', () => {
+	it('names a listed source', () => expect(sourceName('sportsnet')).toBe('Sportsnet'));
+	it('falls back to the id for an unknown source', () =>
+		expect(sourceName('hockeysverige')).toBe('hockeysverige'));
 });

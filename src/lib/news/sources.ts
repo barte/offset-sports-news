@@ -51,10 +51,12 @@ export function findSource(id: string): NewsSource | null {
 	return NHL_SOURCES.find((source) => source.id === id) ?? null;
 }
 
-/** Inline custom properties carrying a listed source's colors; `null` for an unlisted id. */
-export function sourceStyle(id: string): string | null {
-	const source = findSource(id);
-	return source === null
-		? null
-		: `--source-light: ${source.color.light}; --source-dark: ${source.color.dark}`;
+/** A listed source's name, or the id itself for an unlisted source. */
+export function sourceName(id: string): string {
+	return findSource(id)?.name ?? id;
+}
+
+/** Inline custom properties carrying a source's light and dark colors. */
+export function sourceStyle(source: NewsSource): string {
+	return `--source-light: ${source.color.light}; --source-dark: ${source.color.dark}`;
 }

@@ -8,7 +8,7 @@
 	import { fetchJson } from '../../lib/news/load';
 	import { parsePageParam } from '../../lib/news/paging';
 	import { findReadableArticle } from '../../lib/news/select';
-	import { findSource, NHL_SOURCE_IDS } from '../../lib/news/sources';
+	import { NHL_SOURCE_IDS, sourceName } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
@@ -36,9 +36,7 @@
 			: findReadableArticle(articles as Article[], id, cutoffInstant, NHL_SOURCE_IDS)
 	);
 
-	const sourceName = $derived(
-		article === null ? '' : (findSource(article.sourceId)?.name ?? article.sourceId)
-	);
+	const readOnName = $derived(article === null ? '' : sourceName(article.sourceId));
 	const timeText = $derived(article === null ? '' : formatArticleTime(article.published));
 
 	$effect(() => {
@@ -84,7 +82,7 @@
 			<p class="read">
 				<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -->
 				<a class="button" href={article.link} target="_blank" rel="noopener noreferrer">
-					Read on {sourceName}
+					Read on {readOnName}
 				</a>
 			</p>
 			<p class="note">Opens the original site, which may show spoilers.</p>

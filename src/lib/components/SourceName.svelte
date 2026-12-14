@@ -4,11 +4,10 @@
 	let { sourceId }: { sourceId: string } = $props();
 
 	const source = $derived(findSource(sourceId));
-	const style = $derived(sourceStyle(sourceId));
 </script>
 
-{#if source !== null && style !== null}
-	<span class="source" {style}>{source.name}</span>
+{#if source !== null}
+	<span class="source" style={sourceStyle(source)}>{source.name}</span>
 {:else}
 	<span>{sourceId}</span>
 {/if}
