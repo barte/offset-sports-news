@@ -6,10 +6,45 @@ export interface LeagueSettings {
 	cutoffGameDate: GameDate;
 }
 
+export interface WatchSettings {
+	followedTeams: string[];
+	racePicks: boolean;
+}
+
 export interface Settings {
 	version: 1;
 	leagues: Partial<Record<string, LeagueSettings>>;
 	disabledSources: string[];
+	/** Optional, so settings saved before the Watch tab keep their exact shape. */
+	watch?: Partial<Record<string, WatchSettings>>;
+}
+
+const TEAM_ABBREV = /^[A-Z]{3}$/;
+
+function sortedUnique(values: readonly string[]): string[] {
+	return [...new Set(values)].sort();
+}
+
+/** Malformed watch data never invalidates the settings: bad entries are dropped, bad fields default. */
+function parseWatch(value: unknown): Partial<Record<string, WatchSettings>> | undefined {
+	if (!isPlainObject(value)) return undefined;
+	const watch: Partial<Record<string, WatchSettings>> = {};
+	for (const [id, entry] of Object.entries(value)) {
+		if (!isPlainObject(entry)) continue;
+		const teams = Array.isArray(entry.followedTeams) ? entry.followedTeams : [];
+		watch[id] = {
+			followedTeams: sortedUnique(
+				teams.filter((team): team is string => typeof team === 'string' && TEAM_ABBREV.test(team))
+			),
+			racePicks: entry.racePicks === true
+		};
+	}
+	return watch;
+}
+
+/** Copies `watch` when present, so writers never add or drop the key. */
+function keepWatch(settings: Settings | null): Pick<Settings, 'watch'> {
+	return settings?.watch === undefined ? {} : { watch: settings.watch };
 }
 
 function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -36,10 +71,12 @@ export function parseSettings(raw: string | null): Settings | null {
 			parsedLeagues[id] = { cutoffGameDate: entry.cutoffGameDate };
 		}
 	}
+	const watch = parseWatch(data.watch);
 	return {
 		version: SETTINGS_VERSION,
 		leagues: parsedLeagues,
-		disabledSources: [...disabledSources]
+		disabledSources: [...disabledSources],
+		...(watch === undefined ? {} : { watch })
 	};
 }
 
@@ -65,7 +102,8 @@ export function withCutoff(
 	return {
 		version: SETTINGS_VERSION,
 		leagues: { ...settings?.leagues, [leagueId]: { cutoffGameDate } },
-		disabledSources: [...(settings?.disabledSources ?? [])]
+		disabledSources: [...(settings?.disabledSources ?? [])],
+		...keepWatch(settings)
 	};
 }
 
@@ -73,7 +111,12 @@ export function withoutCutoff(settings: Settings | null, leagueId: string): Sett
 	if (settings === null) return null;
 	const leagues = { ...settings.leagues };
 	delete leagues[leagueId];
-	return { version: SETTINGS_VERSION, leagues, disabledSources: [...settings.disabledSources] };
+	return {
+		version: SETTINGS_VERSION,
+		leagues,
+		disabledSources: [...settings.disabledSources],
+		...keepWatch(settings)
+	};
 }
 
 /** Enables or disables one news source. Never touches the cutoff. Unknown ids are kept. */
@@ -88,6 +131,41 @@ export function withSourceEnabled(
 	return {
 		version: SETTINGS_VERSION,
 		leagues: { ...settings?.leagues },
-		disabledSources: [...disabled].sort()
+		disabledSources: [...disabled].sort(),
+		...keepWatch(settings)
 	};
+}
+
+export function getWatchSettings(settings: Settings | null, leagueId: string): WatchSettings {
+	const entry = settings?.watch?.[leagueId];
+	return entry === undefined
+		? { followedTeams: [], racePicks: false }
+		: { followedTeams: [...entry.followedTeams], racePicks: entry.racePicks };
+}
+
+function withWatch(settings: Settings | null, leagueId: string, entry: WatchSettings): Settings {
+	return {
+		version: SETTINGS_VERSION,
+		leagues: { ...settings?.leagues },
+		disabledSources: [...(settings?.disabledSources ?? [])],
+		watch: { ...settings?.watch, [leagueId]: entry }
+	};
+}
+
+/** Follows or unfollows one team. Never touches the cutoff. */
+export function withFollowedTeam(
+	settings: Settings | null,
+	leagueId: string,
+	abbrev: string,
+	followed: boolean
+): Settings {
+	const current = getWatchSettings(settings, leagueId);
+	const teams = current.followedTeams.filter((team) => team !== abbrev);
+	if (followed) teams.push(abbrev);
+	return withWatch(settings, leagueId, { ...current, followedTeams: sortedUnique(teams) });
+}
+
+/** Turns the wild-card race picks on or off. Never touches the cutoff. */
+export function withRacePicks(settings: Settings | null, leagueId: string, on: boolean): Settings {
+	return withWatch(settings, leagueId, { ...getWatchSettings(settings, leagueId), racePicks: on });
 }

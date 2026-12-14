@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCurrentPath, isNewsRoot } from './nav';
+import { isCurrentPath, isNewsRoot, NAV_ITEMS } from './nav';
 
 describe('isNewsRoot', () => {
 	it.each([
@@ -24,5 +24,22 @@ describe('isCurrentPath', () => {
 		expect(isCurrentPath('/offset/settings/', '/offset/settings', '/offset/')).toBe(true);
 		expect(isCurrentPath('/offset/settings', '/offset/settings/', '/offset/')).toBe(true);
 		expect(isCurrentPath('/offset/', '/offset/settings', '/offset/')).toBe(false);
+	});
+});
+
+describe('NAV_ITEMS', () => {
+	it('puts Watch between Results and Standings', () => {
+		expect(NAV_ITEMS.map((item) => item.label)).toEqual([
+			'News',
+			'Results',
+			'Watch',
+			'Standings',
+			'Settings'
+		]);
+		expect(NAV_ITEMS.find((item) => item.label === 'Watch')).toEqual({
+			path: '/watch',
+			label: 'Watch',
+			icon: 'watch'
+		});
 	});
 });

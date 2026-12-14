@@ -1,7 +1,9 @@
 <script lang="ts">
 	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
+	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
+	import { NHL_TEAMS } from '../../lib/leagues/nhl-teams';
 	import { NHL_SOURCES } from '../../lib/news/sources';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
@@ -11,6 +13,10 @@
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
 	const theme = getThemeContext();
+	const watch = $derived(getWatchSettings(settings.current, nhl.id));
+	const followedNames = $derived(
+		NHL_TEAMS.filter((team) => watch.followedTeams.includes(team.abbrev)).map((team) => team.name)
+	);
 
 	const THEME_OPTIONS: { value: ThemeChoice; label: string }[] = [
 		{ value: 'system', label: 'System' },
@@ -30,13 +36,48 @@
 	<p>
 		You only see {nhl.name} news, results and standings from before the first game of the next game day.
 	</p>
-	<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff} />
-	<p class="clear">
-		<button type="button" class="outline" onclick={() => settings.clearCutoff(nhl.id)}>
-			Clear cutoff
-		</button>
-	</p>
+	<CutoffPicker value={cutoffState.cutoff} max={cutoffState.today} onSave={saveCutoff}>
+		{#snippet actions()}
+			<button type="button" class="outline" onclick={() => settings.clearCutoff(nhl.id)}>
+				Clear cutoff
+			</button>
+		{/snippet}
+	</CutoffPicker>
 </section>
+
+<fieldset class="card">
+	<legend class="card-legend"><h2 class="card-head">Games to watch</h2></legend>
+	<p>Shown on the Watch tab for the next game day.</p>
+	<label class="race">
+		<input
+			type="checkbox"
+			checked={watch.racePicks}
+			onchange={(event) => settings.setRacePicks(nhl.id, event.currentTarget.checked)}
+		/>
+		Wild-card race picks
+	</label>
+	<p class="hint">Up to 3 games that matter most for the last playoff spots.</p>
+	<!-- Closed by default: the full list is long, and the summary already names the choice. -->
+	<details class="teams-toggle">
+		<summary>
+			<span class="teams-head">Teams I follow:</span>
+			{followedNames.length === 0 ? 'none yet' : followedNames.join(', ')}
+		</summary>
+		<div class="teams">
+			{#each NHL_TEAMS as team (team.abbrev)}
+				<label>
+					<input
+						type="checkbox"
+						checked={watch.followedTeams.includes(team.abbrev)}
+						onchange={(event) =>
+							settings.setFollowedTeam(nhl.id, team.abbrev, event.currentTarget.checked)}
+					/>
+					{team.name}
+				</label>
+			{/each}
+		</div>
+	</details>
+</fieldset>
 
 <fieldset class="card">
 	<legend class="card-legend"><h2 class="card-head">Theme</h2></legend>
@@ -115,9 +156,6 @@
 		letter-spacing: 0.04em;
 		color: var(--color-heading);
 	}
-	.card .clear {
-		margin: var(--space-2) 0 0;
-	}
 	.outline {
 		font: inherit;
 		font-weight: 700;
@@ -168,8 +206,37 @@
 			inset 0 0 0 2px var(--color-card),
 			inset 0 0 0 4px var(--color-heading);
 	}
-	.sources label {
+	.sources label,
+	.race,
+	.teams label {
 		display: block;
 		padding: var(--space-1) 0;
+	}
+	.race {
+		font-weight: 600;
+	}
+	.teams label {
+		break-inside: avoid;
+	}
+	.card .hint {
+		margin: 0 0 var(--space-3);
+		font-size: 0.875rem;
+	}
+	.teams-toggle summary {
+		padding: var(--space-1) 0;
+		cursor: pointer;
+	}
+	.teams-toggle[open] summary {
+		margin-bottom: var(--space-2);
+	}
+	.teams-head {
+		font-weight: 600;
+	}
+	@media (min-width: 40rem) {
+		/* Columns, not a grid, so the alphabet runs down each column. */
+		.teams {
+			columns: 2;
+			column-gap: var(--space-4);
+		}
 	}
 </style>
