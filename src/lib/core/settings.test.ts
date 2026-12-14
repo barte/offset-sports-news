@@ -5,6 +5,7 @@ import {
 	getWatchSettings,
 	parseSettings,
 	serializeSettings,
+	settingsAfterRefresh,
 	withCutoff,
 	withFollowedTeam,
 	withoutCutoff,
@@ -186,4 +187,26 @@ describe('watch settings', () => {
 		withRacePicks(watched, 'nhl', false);
 		expect(watched.watch).toEqual({ nhl: { followedTeams: ['DET', 'VGK'], racePicks: true } });
 	});
+});
+
+describe('settingsAfterRefresh', () => {
+	const A = withCutoff(null, 'nhl', '2026-12-10' as GameDate);
+	const B = withCutoff(null, 'nhl', '2026-12-12' as GameDate);
+
+	it('takes the stored settings when the page is visible and the last change was saved', () =>
+		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: false, visible: true })).toBe(B));
+	it('clears here when storage was cleared elsewhere and the last change was saved', () =>
+		expect(
+			settingsAfterRefresh({ current: A, stored: null, unsaved: false, visible: true })
+		).toBeNull());
+	it('keeps the current settings while the page is hidden', () =>
+		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: false, visible: false })).toBe(
+			A
+		));
+	it('keeps a change that could not be saved when storage is empty', () =>
+		expect(settingsAfterRefresh({ current: A, stored: null, unsaved: true, visible: true })).toBe(
+			A
+		));
+	it('keeps a change that could not be saved over older stored settings', () =>
+		expect(settingsAfterRefresh({ current: A, stored: B, unsaved: true, visible: true })).toBe(A));
 });

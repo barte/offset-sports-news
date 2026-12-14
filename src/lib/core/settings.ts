@@ -84,6 +84,21 @@ export function serializeSettings(settings: Settings): string {
 	return JSON.stringify(settings);
 }
 
+/**
+ * The settings after a page is shown again (back/forward restore, tab switch). A hidden page keeps
+ * its settings, and so does a change made this session that couldn't be saved (e.g. storage
+ * blocked): re-reading storage would silently undo it. Otherwise storage wins, including when it
+ * was cleared elsewhere.
+ */
+export function settingsAfterRefresh(state: {
+	current: Settings | null;
+	stored: Settings | null;
+	unsaved: boolean;
+	visible: boolean;
+}): Settings | null {
+	return state.visible && !state.unsaved ? state.stored : state.current;
+}
+
 export function getCutoffGameDate(
 	settings: Settings | null,
 	leagueId: string,
