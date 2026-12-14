@@ -208,6 +208,9 @@
 	.race {
 		font-weight: 600;
 	}
+	.teams label {
+		break-inside: avoid;
+	}
 	.card .hint {
 		margin: 0 0 var(--space-3);
 		font-size: 0.875rem;
@@ -221,9 +224,9 @@
 		color: var(--color-muted);
 	}
 	@media (min-width: 40rem) {
+		/* Columns, not a grid, so the alphabet runs down each column. */
 		.teams {
-			display: grid;
-			grid-template-columns: 1fr 1fr;
+			columns: 2;
 			column-gap: var(--space-4);
 		}
 	}
