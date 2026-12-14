@@ -1,4 +1,5 @@
 import type { Cutoff } from './core/cutoff';
+import type { ResultOutcome } from './core/games';
 import type { GameDate } from './core/game-date';
 import type { GameEnd } from './leagues/types';
 
@@ -72,4 +73,10 @@ export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): stri
 /** Labels how a finished game ended: "Final", "Final/OT" or "Final/SO". */
 export function finalLabel(end: GameEnd): string {
 	return end === 'REG' ? 'Final' : `Final/${end}`;
+}
+
+/** The status line under a result: "Final", "Final/OT", "Final/SO", "Postponed" or "Not final". */
+export function resultStatusLabel(outcome: ResultOutcome): string {
+	if (outcome.kind === 'final') return finalLabel(outcome.end);
+	return outcome.kind === 'postponed' ? 'Postponed' : 'Not final';
 }

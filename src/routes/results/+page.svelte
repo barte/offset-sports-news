@@ -12,6 +12,7 @@
 		selectResults
 	} from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
+	import { nhl } from '../../lib/leagues/nhl';
 	import type { DateIndex, GamesFile } from '../../lib/leagues/types';
 	import { parseDateIndex, parseGamesFile } from '../../lib/leagues/validate';
 	import { dataUrl } from '../../lib/news/data-url';
@@ -95,7 +96,7 @@
 	{#if results === null}
 		<p>Results aren't available right now.</p>
 	{:else}
-		<ResultsList games={results} />
+		<ResultsList leagueId={nhl.id} games={results} />
 	{/if}
 	<nav class="days">
 		{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
@@ -109,14 +110,6 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 		margin: var(--space-4) 0 var(--space-3);
-		padding-bottom: var(--space-1);
-		border-bottom: 2px solid var(--color-accent);
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1.125rem;
-		text-transform: uppercase;
-		letter-spacing: 0.04em;
-		color: var(--color-heading);
 	}
 	.days {
 		display: flex;

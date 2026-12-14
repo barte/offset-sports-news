@@ -139,7 +139,7 @@
 		padding: var(--space-2) var(--space-4);
 		border-radius: var(--radius-card);
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 		font-weight: 700;
 		text-decoration: none;
 	}

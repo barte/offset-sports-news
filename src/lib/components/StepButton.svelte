@@ -29,7 +29,7 @@
 		border: 0;
 		border-radius: var(--radius-card);
 		background: var(--color-button);
-		color: #fff;
+		color: var(--color-on-button);
 		cursor: pointer;
 		white-space: nowrap;
 	}
