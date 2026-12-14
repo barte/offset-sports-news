@@ -272,7 +272,7 @@ async function writeLogos(
 	let missing = 0;
 	for (const abbrev of collectAbbrevs(adapter.league.id, files)) {
 		for (const variant of LOGO_VARIANTS) {
-			const path = logoPath(abbrev, variant)!;
+			const path = logoPath(adapter.league.id, abbrev, variant)!;
 			const previous = await deps.readPrevious(path);
 			if (previous !== null && isSvgLogo(previous)) {
 				// Cropping is idempotent, so copies saved before cropping existed get cropped too.

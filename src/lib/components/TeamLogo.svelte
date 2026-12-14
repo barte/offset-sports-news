@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { logoPath } from '../leagues/logos';
+	import { nhl } from '../leagues/nhl';
 	import { dataUrl } from '../news/data-url';
 	import { getThemeContext } from '../settings/theme-state.svelte';
 
@@ -7,7 +8,7 @@
 
 	const theme = getThemeContext();
 
-	const path = $derived(logoPath(abbrev, theme.resolved));
+	const path = $derived(logoPath(nhl.id, abbrev, theme.resolved));
 	const src = $derived(path === null ? null : dataUrl(path));
 	// Remembering the failed src (not a boolean) resets the error when abbrev or theme changes.
 	let failedSrc = $state<string | null>(null);
