@@ -14,6 +14,7 @@ import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
 import { isSvgLogo, parseLogoIndex, type LogoIndex } from './transform/logo';
 import { cropLogo } from './transform/svg-bounds';
+import { isRecord } from '../src/lib/core/is-record';
 
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
@@ -31,10 +32,6 @@ function tryParse(text: string): unknown {
 	} catch {
 		return undefined;
 	}
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Game days of a previous schedule.json, or null unless every entry is well-formed. */

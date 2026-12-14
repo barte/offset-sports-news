@@ -1,10 +1,7 @@
 import type { ScheduleFile } from '../leagues/types';
 import { computeCutoff, type Cutoff, type GameDay } from './cutoff';
 import { isGameDate, type GameDate } from './game-date';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
+import { isRecord } from './is-record';
 
 /**
  * Checks everything about a schedule loaded from untrusted JSON. Returns the

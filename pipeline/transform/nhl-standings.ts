@@ -1,12 +1,9 @@
 import type { GameDate } from '../../src/lib/core/game-date';
 import type { StandingsRow, StandingsSnapshot } from '../../src/lib/leagues/types';
 import { isStandingsRow } from '../../src/lib/leagues/validate';
+import { isRecord } from '../../src/lib/core/is-record';
 
 export const NHL_TEAM_COUNT = 32;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
 
 function defaultName(value: unknown): unknown {
 	return isRecord(value) ? value.default : undefined;

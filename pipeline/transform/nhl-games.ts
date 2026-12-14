@@ -1,10 +1,7 @@
 import { isGameDate, type GameDate } from '../../src/lib/core/game-date';
 import type { Game, GameEnd, GameStatus, Team } from '../../src/lib/leagues/types';
 import { isGame } from '../../src/lib/leagues/validate';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
+import { isRecord } from '../../src/lib/core/is-record';
 
 function defaultName(value: unknown): string | null {
 	if (!isRecord(value) || typeof value.default !== 'string' || value.default === '') return null;

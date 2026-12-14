@@ -160,4 +160,7 @@ describe('validGameDays', () => {
 			})
 		).toBeNull();
 	});
+	it('rejects an array schedule', () => expect(validGameDays([])).toBeNull());
+	it('rejects an array coverage', () =>
+		expect(validGameDays({ ...good, coverage: [] })).toBeNull());
 });
