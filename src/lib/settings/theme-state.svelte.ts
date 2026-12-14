@@ -1,10 +1,18 @@
 import { getContext, setContext } from 'svelte';
-import { THEME_KEY, parseThemeChoice, resolveTheme, type ThemeChoice } from '../core/theme';
+import {
+	THEME_KEY,
+	parseThemeChoice,
+	resolveTheme,
+	themeAfterRefresh,
+	type ThemeChoice
+} from '../core/theme';
 import { onSettingsRefresh, readThemeChoice, writeThemeChoice } from './storage';
 
 export class ThemeState {
 	choice = $state<ThemeChoice>('system');
 	#systemDark = $state(false);
+	/** The last choice couldn't be stored (e.g. storage blocked), so storage doesn't reflect it. */
+	#unsaved = false;
 	readonly #getStorage: () => Storage | null;
 	readonly #getMedia: () => MediaQueryList | null;
 
@@ -20,7 +28,7 @@ export class ThemeState {
 	// If the write fails, the in-memory value is kept for this session: the user acted.
 	setChoice(choice: ThemeChoice): void {
 		this.choice = choice;
-		writeThemeChoice(this.#getStorage, choice);
+		this.#unsaved = !writeThemeChoice(this.#getStorage, choice);
 	}
 
 	/** Follows the system setting and other tabs, and mirrors `resolved` onto `<html>`. */
@@ -32,12 +40,19 @@ export class ThemeState {
 		const onStorage = (event: StorageEvent): void => {
 			if (event.key !== null && event.key !== THEME_KEY) return;
 			this.choice = event.key === null ? 'system' : parseThemeChoice(event.newValue);
+			// Another tab stored a choice, so storage is the source of truth again.
+			this.#unsaved = false;
 		};
 		media?.addEventListener('change', onMedia);
 		win.addEventListener('storage', onStorage);
 		// A page restored from the back/forward cache missed any storage events while it was frozen.
 		const stopRefresh = onSettingsRefresh(win, () => {
-			this.choice = readThemeChoice(this.#getStorage);
+			this.choice = themeAfterRefresh({
+				current: this.choice,
+				stored: readThemeChoice(this.#getStorage),
+				unsaved: this.#unsaved,
+				visible: win.document.visibilityState === 'visible'
+			});
 			onMedia();
 		});
 		// The system setting may have changed while no listener was attached.
