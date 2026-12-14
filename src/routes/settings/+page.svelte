@@ -1,5 +1,6 @@
 <script lang="ts">
 	import CutoffPicker from '../../lib/components/CutoffPicker.svelte';
+	import SourceName from '../../lib/components/SourceName.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
 	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
@@ -107,7 +108,7 @@
 					checked={!(settings.current?.disabledSources ?? []).includes(source.id)}
 					onchange={(event) => settings.setSourceEnabled(source.id, event.currentTarget.checked)}
 				/>
-				{source.name}
+				<SourceName sourceId={source.id} />
 			</label>
 		{/each}
 	</div>

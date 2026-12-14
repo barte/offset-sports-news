@@ -2,12 +2,13 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
+	import SourceName from '../../lib/components/SourceName.svelte';
 	import { formatArticleTime } from '../../lib/format';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { parsePageParam } from '../../lib/news/paging';
 	import { findReadableArticle } from '../../lib/news/select';
-	import { NHL_SOURCE_IDS, NHL_SOURCES } from '../../lib/news/sources';
+	import { findSource, NHL_SOURCE_IDS } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
@@ -36,9 +37,7 @@
 	);
 
 	const sourceName = $derived(
-		article === null
-			? ''
-			: (NHL_SOURCES.find((source) => source.id === article.sourceId)?.name ?? article.sourceId)
+		article === null ? '' : (findSource(article.sourceId)?.name ?? article.sourceId)
 	);
 	const timeText = $derived(article === null ? '' : formatArticleTime(article.published));
 
@@ -70,7 +69,7 @@
 	</p>
 	<article class="card">
 		<h1>{article.title}</h1>
-		<p class="meta">{sourceName} · {timeText}</p>
+		<p class="meta"><SourceName sourceId={article.sourceId} /> · {timeText}</p>
 		{#if article.contentHtml !== null}
 			<p class="note">Links in the article open other sites, which may show spoilers.</p>
 			<div class="content">
