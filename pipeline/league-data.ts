@@ -1,8 +1,9 @@
 import type { GameDay } from '../src/lib/core/cutoff';
+import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
 import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
+import { isRecord } from '../src/lib/core/is-record';
 import { isTeamAbbrev, logoPath, type LogoVariant } from '../src/lib/leagues/logos';
-import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import {
 	parseDateIndex,
 	parseGamesFile,
@@ -14,7 +15,6 @@ import { parseInstant } from '../src/lib/core/instant';
 import { isFresh, isStandingsFinal } from './transform/freshness';
 import { isSvgLogo, parseLogoIndex, type LogoIndex } from './transform/logo';
 import { cropLogo } from './transform/svg-bounds';
-import { isRecord } from '../src/lib/core/is-record';
 
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;

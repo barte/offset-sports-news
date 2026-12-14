@@ -1,7 +1,7 @@
 import type { Cutoff } from './core/cutoff';
+import type { GameEnd } from './core/data-files';
 import type { ResultOutcome } from './core/games';
 import type { GameDate } from './core/game-date';
-import type { GameEnd } from './core/data-files';
 
 const formatter = new Intl.DateTimeFormat('en-US', {
 	weekday: 'short',

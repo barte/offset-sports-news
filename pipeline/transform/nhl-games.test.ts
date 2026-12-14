@@ -147,6 +147,6 @@ describe('parseNhlGames', () => {
 		const w = week([D, [nhlGame()]]);
 		expect(parseNhlGames([w, w], D, D)).toHaveLength(1);
 	});
-	it('rejects an array response', () =>
-		expect(parseNhlGames([[]], '2026-12-01' as GameDate, '2026-12-07' as GameDate)).toBeNull());
+
+	it('rejects an array response', () => expect(parseNhlGames([[]], D, D)).toBeNull());
 });

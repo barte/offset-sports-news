@@ -74,5 +74,6 @@ describe('buildGameDays', () => {
 		['non-array gameWeek', { gameWeek: {} }],
 		['null response', null]
 	])('returns null for %s', (_name, response) => expect(buildGameDays([response])).toBeNull());
+
 	it('rejects an array response', () => expect(buildGameDays([[]])).toBeNull());
 });

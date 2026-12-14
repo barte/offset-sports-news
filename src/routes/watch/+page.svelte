@@ -3,6 +3,7 @@
 	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import UpcomingList from '../../lib/components/UpcomingList.svelte';
+	import type { GamesFile } from '../../lib/core/data-files';
 	import type { GameDate } from '../../lib/core/game-date';
 	import {
 		isOlderThanWindow,
@@ -15,7 +16,6 @@
 	import { nhl } from '../../lib/leagues/nhl';
 	import { gamesToWatch } from '../../lib/leagues/nhl-race';
 	import type { StandingsSnapshot } from '../../lib/leagues/types';
-	import type { GamesFile } from '../../lib/core/data-files';
 	import {
 		parseDateIndex,
 		parseGamesFile,

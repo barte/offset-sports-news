@@ -1,7 +1,7 @@
 import type { GameDate } from '../../src/lib/core/game-date';
+import { isRecord } from '../../src/lib/core/is-record';
 import type { StandingsRow, StandingsSnapshot } from '../../src/lib/leagues/types';
 import { isStandingsRow } from '../../src/lib/leagues/validate';
-import { isRecord } from '../../src/lib/core/is-record';
 
 export const NHL_TEAM_COUNT = 32;
 

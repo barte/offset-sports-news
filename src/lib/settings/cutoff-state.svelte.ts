@@ -1,11 +1,11 @@
 import { getContext, setContext } from 'svelte';
 import type { Cutoff } from '../core/cutoff';
+import type { ScheduleFile } from '../core/data-files';
 import { canStepForward, stepForwardTarget } from '../core/games';
 import { todayInTimeZone, type GameDate } from '../core/game-date';
 import { cutoffFor } from '../core/schedule-cutoff';
 import { getCutoffGameDate } from '../core/settings';
 import type { LeagueConfig } from '../leagues/types';
-import type { ScheduleFile } from '../core/data-files';
 import { dataUrl } from '../news/data-url';
 import { fetchJson } from '../news/load';
 import type { SettingsState } from './settings-state.svelte';

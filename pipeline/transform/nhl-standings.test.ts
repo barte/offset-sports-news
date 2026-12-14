@@ -111,6 +111,6 @@ describe('parseNhlStandings', () => {
 		expect(parseNhlStandings(null, D)).toBeNull();
 		expect(parseNhlStandings({ standings: 'x' }, D)).toBeNull();
 	});
-	it('rejects an array body', () =>
-		expect(parseNhlStandings([], '2026-12-01' as GameDate)).toBeNull());
+
+	it('rejects an array body', () => expect(parseNhlStandings([], D)).toBeNull());
 });
