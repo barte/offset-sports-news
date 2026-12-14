@@ -5,9 +5,8 @@
 	import UpcomingList from '../../lib/components/UpcomingList.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
 	import {
-		isBeyondGamesData,
 		isOlderThanWindow,
-		selectGameDay,
+		pickNextDay,
 		selectUpcoming,
 		upcomingDates,
 		watchFileDates
@@ -92,21 +91,12 @@
 			? loaded
 			: null
 	);
-	function nextDay(data: Loaded): Parameters<typeof gamesToWatch>[0]['day'] {
-		if (data.nextFile !== null) return selectGameDay(data.nextFile);
-		const next = data.nextGameDate;
-		// A long break: the pipeline only writes games up to a week ahead, so the file can't exist yet.
-		return next !== null && isBeyondGamesData(next, cutoffState.today)
-			? { kind: 'notYetPublished' }
-			: null;
-	}
-
 	// Derived from the current settings, so changes (also from another tab) apply at once.
 	const picks = $derived(
 		ready === null
 			? null
 			: gamesToWatch({
-					day: nextDay(ready),
+					day: pickNextDay(ready.nextFile, ready.nextGameDate, cutoffState.today),
 					standings: ready.standings,
 					...getWatchSettings(settings.current, nhl.id),
 					seasonGames: nhl.regularSeasonGames

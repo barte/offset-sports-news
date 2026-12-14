@@ -157,9 +157,27 @@ export function stepForwardTarget(cutoff: Cutoff | null, today: GameDate): GameD
 	return cutoff.nextGameDate <= today ? cutoff.nextGameDate : null;
 }
 
-/** True when the pipeline hasn't written games for this date yet: it writes up to today + UPCOMING_DAYS. */
+/** True when the pipeline hasn't written games for this date yet (pipeline DAYS_AHEAD = UPCOMING_DAYS). */
 export function isBeyondGamesData(date: GameDate, today: GameDate): boolean {
 	return date > addDays(today, UPCOMING_DAYS);
+}
+
+export type NextDayPick = GameDayPick | { kind: 'notYetPublished' };
+
+/**
+ * The next game day for Games to watch: its games when the file exists; notYetPublished when the
+ * day lies beyond the games data (a long break), so the file can't exist yet; otherwise null
+ * (unknown day, or a file that is missing or invalid).
+ */
+export function pickNextDay(
+	file: GamesFile | null,
+	nextGameDate: GameDate | null,
+	today: GameDate
+): NextDayPick | null {
+	if (file !== null) return selectGameDay(file);
+	return nextGameDate !== null && isBeyondGamesData(nextGameDate, today)
+		? { kind: 'notYetPublished' }
+		: null;
 }
 
 export function isOlderThanWindow(cutoff: GameDate, today: GameDate): boolean {

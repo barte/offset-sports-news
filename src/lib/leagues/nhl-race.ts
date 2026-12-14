@@ -1,4 +1,4 @@
-import type { GameDayPick, UpcomingGame } from '../core/games';
+import type { NextDayPick, UpcomingGame } from '../core/games';
 import { parseInstant } from '../core/instant';
 import { wildCardView } from './nhl-wild-card';
 import type { StandingsRow, StandingsSnapshot } from './types';
@@ -45,11 +45,8 @@ export type GamesToWatch =
 	  };
 
 export interface GamesToWatchInput {
-	/**
-	 * null when the next game day's file is missing or invalid; notYetPublished when that day is
-	 * further ahead than the games data reaches (a long break), so its file can't exist yet.
-	 */
-	day: GameDayPick | { kind: 'notYetPublished' } | null;
+	/** From pickNextDay: null when the next game day's file is missing or invalid. */
+	day: NextDayPick | null;
 	standings: StandingsSnapshot | null;
 	followedTeams: readonly string[];
 	racePicks: boolean;

@@ -8,6 +8,7 @@ import {
 	UPCOMING_DAYS,
 	isBeyondGamesData,
 	isOlderThanWindow,
+	pickNextDay,
 	pickResultsDate,
 	resultsDates,
 	selectGameDay,
@@ -246,6 +247,24 @@ describe('isBeyondGamesData', () => {
 	it('is false up to today + 7, the last day the pipeline writes games for', () =>
 		expect(isBeyondGamesData(gd('2026-12-21'), today)).toBe(false));
 	it('is true from today + 8', () => expect(isBeyondGamesData(gd('2026-12-22'), today)).toBe(true));
+});
+
+describe('pickNextDay', () => {
+	const today = gd('2026-12-14');
+	it('selects the day from its file when the file exists', () =>
+		expect(
+			pickNextDay(
+				file('2026-12-30', [game({ id: 1, gameDate: gd('2026-12-30') })]),
+				gd('2026-12-30'),
+				today
+			)
+		).toEqual({ kind: 'regular', games: [expect.objectContaining({ id: 1 })] }));
+	it('is unavailable when the file is missing within the games data', () =>
+		expect(pickNextDay(null, gd('2026-12-21'), today)).toBeNull());
+	it('is not yet published when the day lies beyond the games data', () =>
+		expect(pickNextDay(null, gd('2026-12-22'), today)).toEqual({ kind: 'notYetPublished' }));
+	it('is unavailable when the next game day is unknown', () =>
+		expect(pickNextDay(null, null, today)).toBeNull());
 });
 
 describe('stepForwardTarget', () => {

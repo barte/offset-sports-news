@@ -18,7 +18,7 @@ import { cropLogo } from './transform/svg-bounds';
 /** A reused schedule or games set older than this is dropped. */
 export const MAX_REUSE_AGE_MS = 24 * 3600 * 1000;
 const DAYS_BACK = DATA_WINDOW_DAYS;
-/** Upcoming correctness depends on this being at least UPCOMING_DAYS. */
+/** Upcoming correctness depends on this being at least UPCOMING_DAYS; Watch's isBeyondGamesData assumes it equals it. */
 const DAYS_AHEAD = UPCOMING_DAYS;
 /** Stop fetching standings for the rest of a run after this many failures in a row. */
 const MAX_CONSECUTIVE_FAILURES = 3;
