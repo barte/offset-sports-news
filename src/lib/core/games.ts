@@ -157,6 +157,11 @@ export function stepForwardTarget(cutoff: Cutoff | null, today: GameDate): GameD
 	return cutoff.nextGameDate <= today ? cutoff.nextGameDate : null;
 }
 
+/** True when the pipeline hasn't written games for this date yet: it writes up to today + UPCOMING_DAYS. */
+export function isBeyondGamesData(date: GameDate, today: GameDate): boolean {
+	return date > addDays(today, UPCOMING_DAYS);
+}
+
 export function isOlderThanWindow(cutoff: GameDate, today: GameDate): boolean {
 	return cutoff < addDays(today, -DATA_WINDOW_DAYS);
 }

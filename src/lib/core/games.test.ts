@@ -6,6 +6,7 @@ import {
 	STEP_COOLDOWN_MS,
 	canStepForward,
 	UPCOMING_DAYS,
+	isBeyondGamesData,
 	isOlderThanWindow,
 	pickResultsDate,
 	resultsDates,
@@ -238,6 +239,13 @@ describe('watchFileDates', () => {
 		expect(watchFileDates(idx, D, null)).toEqual(['2026-12-08', '2026-12-14']));
 	it('returns nothing for a null index', () =>
 		expect(watchFileDates(null, D, gd('2026-12-08'))).toEqual([]));
+});
+
+describe('isBeyondGamesData', () => {
+	const today = gd('2026-12-14');
+	it('is false up to today + 7, the last day the pipeline writes games for', () =>
+		expect(isBeyondGamesData(gd('2026-12-21'), today)).toBe(false));
+	it('is true from today + 8', () => expect(isBeyondGamesData(gd('2026-12-22'), today)).toBe(true));
 });
 
 describe('stepForwardTarget', () => {

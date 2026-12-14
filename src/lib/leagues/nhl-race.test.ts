@@ -201,6 +201,14 @@ describe('gamesToWatch states', () => {
 		}));
 	it('is unavailable without the day file', () =>
 		expect(gamesToWatch(input({ day: null }))).toEqual({ kind: 'unavailable' }));
+	it('says when the day is too far ahead for its games to be published yet', () =>
+		expect(gamesToWatch(input({ day: { kind: 'notYetPublished' } }))).toEqual({
+			kind: 'notYetPublished'
+		}));
+	it('still asks the user to choose before a not-yet-published day', () =>
+		expect(gamesToWatch(input({ racePicks: false, day: { kind: 'notYetPublished' } })).kind).toBe(
+			'nothingChosen'
+		));
 	it('passes a non-regular-season day through', () =>
 		expect(gamesToWatch(input({ day: { kind: 'notRegularSeason' } }))).toEqual({
 			kind: 'notRegularSeason'
@@ -236,6 +244,13 @@ describe('gamesToWatch: your teams', () => {
 		);
 		expect(off.race).toEqual({ kind: 'off' });
 	});
+	it('says whether any team is followed, so a day off can be mentioned', () => {
+		const none = day(g(1, 'EA4', 'WA4'));
+		expect(ready(gamesToWatch(input({ day: none, followedTeams: ['EM5'] }))).followsTeams).toBe(
+			true
+		);
+		expect(ready(gamesToWatch(input({ day: none }))).followsTeams).toBe(false);
+	});
 	it('returns only id, start, teams and reason for every game', () => {
 		const result = ready(gamesToWatch(input({ day: games, followedTeams: ['EM5'] })));
 		const all = [...result.yourTeams, ...(result.race.kind === 'ready' ? result.race.games : [])];
@@ -264,6 +279,7 @@ describe('gamesToWatch: race ranking', () => {
 		expect(raceIds(gamesToWatch(input({ day: day(D, E) })))).toEqual([4]);
 		expect(gamesToWatch(input({ day: day(E) }))).toEqual({
 			kind: 'ready',
+			followsTeams: false,
 			yourTeams: [],
 			race: { kind: 'ready', games: [] }
 		});

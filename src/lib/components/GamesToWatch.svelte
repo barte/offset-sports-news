@@ -1,9 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { GameDate } from '../core/game-date';
-	import { formatGameDate, formatGameTime } from '../format';
+	import { formatGameDate } from '../format';
 	import type { GamesToWatch, WatchGame } from '../leagues/nhl-race';
-	import TeamLogo from './TeamLogo.svelte';
+	import GameCard from './GameCard.svelte';
 
 	let {
 		day,
@@ -20,20 +20,7 @@
 {#snippet cards(games: readonly WatchGame[])}
 	<ul class="cards">
 		{#each games as game (game.id)}
-			<li class="card">
-				<div class="row">
-					<TeamLogo abbrev={game.away.abbrev} size={18} />
-					<span class="name">{game.away.name}</span>
-					{#if followed.includes(game.away.abbrev)}<span class="marker">Your team</span>{/if}
-					<span class="time">{formatGameTime(game.startTimeUTC)}</span>
-				</div>
-				<div class="row">
-					<TeamLogo abbrev={game.home.abbrev} size={18} />
-					<span class="name">{game.home.name}</span>
-					{#if followed.includes(game.home.abbrev)}<span class="marker">Your team</span>{/if}
-				</div>
-				{#if game.reason !== null}<p class="reason">{game.reason}</p>{/if}
-			</li>
+			<GameCard {game} reason={game.reason} {followed} />
 		{/each}
 	</ul>
 {/snippet}
@@ -49,12 +36,16 @@
 	</p>
 {:else if result.kind === 'unavailable'}
 	<p>Games to watch isn't available right now.</p>
+{:else if result.kind === 'notYetPublished'}
+	<p>No games until then. Picks show up a week before the game day.</p>
 {:else if result.kind === 'notRegularSeason'}
 	<p>Games to watch covers the regular season.</p>
 {:else}
 	{#if result.yourTeams.length > 0}
 		<h3 class="sub">Your teams</h3>
 		{@render cards(result.yourTeams)}
+	{:else if result.followsTeams}
+		<p>Your teams don't play on this game day.</p>
 	{/if}
 	{#if result.race.kind === 'ready'}
 		<h3 class="sub">Wild-card race</h3>
@@ -65,8 +56,6 @@
 		{/if}
 	{:else if result.race.kind === 'unavailable'}
 		<p>Wild-card picks aren't available right now.</p>
-	{:else if result.yourTeams.length === 0}
-		<p>Your teams don't play on this game day.</p>
 	{/if}
 {/if}
 
@@ -101,42 +90,6 @@
 		display: grid;
 		grid-template-columns: 1fr;
 		gap: var(--space-3);
-	}
-	.card {
-		background: var(--color-card);
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-card);
-		padding: var(--space-3);
-		min-width: 0;
-	}
-	.row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		padding: 2px 0;
-	}
-	.name {
-		flex: 1;
-		min-width: 0;
-		overflow-wrap: anywhere;
-	}
-	.time {
-		font-weight: 700;
-		font-variant-numeric: tabular-nums;
-	}
-	.marker {
-		padding: 1px var(--space-2);
-		border-radius: var(--radius-pill);
-		background: var(--color-button);
-		color: #fff;
-		font-size: 0.7rem;
-		font-weight: 700;
-		white-space: nowrap;
-	}
-	.reason {
-		margin: var(--space-1) 0 0;
-		font-size: 0.875rem;
-		color: var(--color-muted);
 	}
 	@media (min-width: 48rem) {
 		.cards {

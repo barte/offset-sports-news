@@ -34,12 +34,22 @@ export type RaceList =
 export type GamesToWatch =
 	| { kind: 'nothingChosen' }
 	| { kind: 'unavailable' }
+	| { kind: 'notYetPublished' }
 	| { kind: 'notRegularSeason' }
-	| { kind: 'ready'; yourTeams: WatchGame[]; race: RaceList };
+	| {
+			kind: 'ready';
+			/** True when any team is followed, so a day without their games can say so. */
+			followsTeams: boolean;
+			yourTeams: WatchGame[];
+			race: RaceList;
+	  };
 
 export interface GamesToWatchInput {
-	/** null when the next game day's file is missing or invalid. */
-	day: GameDayPick | null;
+	/**
+	 * null when the next game day's file is missing or invalid; notYetPublished when that day is
+	 * further ahead than the games data reaches (a long break), so its file can't exist yet.
+	 */
+	day: GameDayPick | { kind: 'notYetPublished' } | null;
 	standings: StandingsSnapshot | null;
 	followedTeams: readonly string[];
 	racePicks: boolean;
@@ -185,6 +195,7 @@ export function gamesToWatch(input: GamesToWatchInput): GamesToWatch {
 	const { day, standings, followedTeams, racePicks, seasonGames } = input;
 	if (followedTeams.length === 0 && !racePicks) return { kind: 'nothingChosen' };
 	if (day === null) return { kind: 'unavailable' };
+	if (day.kind === 'notYetPublished') return { kind: 'notYetPublished' };
 	if (day.kind === 'notRegularSeason') return { kind: 'notRegularSeason' };
 
 	const statuses = standings === null ? null : raceStatuses(standings);
@@ -215,5 +226,5 @@ export function gamesToWatch(input: GamesToWatchInput): GamesToWatch {
 			games: ranked.slice(0, RACE_LIST_SIZE).map(({ game, reason }) => toWatchGame(game, reason))
 		};
 	}
-	return { kind: 'ready', yourTeams, race };
+	return { kind: 'ready', followsTeams: followedTeams.length > 0, yourTeams, race };
 }
