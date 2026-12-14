@@ -1,6 +1,13 @@
 import { getContext, setContext } from 'svelte';
 import type { GameDate } from '../core/game-date';
-import { withCutoff, withoutCutoff, withSourceEnabled, type Settings } from '../core/settings';
+import {
+	withCutoff,
+	withFollowedTeam,
+	withoutCutoff,
+	withRacePicks,
+	withSourceEnabled,
+	type Settings
+} from '../core/settings';
 import { onSettingsChanged, onSettingsRefresh, readSettings, writeSettings } from './storage';
 
 export class SettingsState {
@@ -25,6 +32,16 @@ export class SettingsState {
 
 	setSourceEnabled(sourceId: string, enabled: boolean): void {
 		this.current = withSourceEnabled(this.current, sourceId, enabled);
+		writeSettings(this.#getStorage, this.current);
+	}
+
+	setFollowedTeam(leagueId: string, abbrev: string, followed: boolean): void {
+		this.current = withFollowedTeam(this.current, leagueId, abbrev, followed);
+		writeSettings(this.#getStorage, this.current);
+	}
+
+	setRacePicks(leagueId: string, on: boolean): void {
+		this.current = withRacePicks(this.current, leagueId, on);
 		writeSettings(this.#getStorage, this.current);
 	}
 

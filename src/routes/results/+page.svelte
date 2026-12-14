@@ -4,15 +4,12 @@
 	import ResultsList from '../../lib/components/ResultsList.svelte';
 	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
-	import UpcomingList from '../../lib/components/UpcomingList.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
 	import {
 		isOlderThanWindow,
 		pickResultsDate,
 		resultsDates,
-		selectResults,
-		selectUpcoming,
-		upcomingDates
+		selectResults
 	} from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import type { DateIndex, GamesFile } from '../../lib/leagues/types';
@@ -26,8 +23,6 @@
 		requested: string | null;
 		index: DateIndex | null;
 		resultsFile: GamesFile | null;
-		upcomingFiles: GamesFile[];
-		upcomingOk: boolean;
 	}
 
 	const cutoffState = getCutoffContext();
@@ -54,19 +49,9 @@
 		const index = parseDateIndex(await fetchJson<unknown>(dataUrl('nhl/games/index.json')));
 		if (token !== requestCounter) return;
 		const chosenDate = pickResultsDate(wanted, resultsDates(index, cutoff));
-		const [resultsFile, ...upcomingLoaded] = await Promise.all([
-			chosenDate === null ? Promise.resolve(null) : loadFile(chosenDate),
-			...upcomingDates(index, cutoff).map(loadFile)
-		]);
+		const resultsFile = chosenDate === null ? null : await loadFile(chosenDate);
 		if (token !== requestCounter) return;
-		loaded = {
-			cutoff,
-			requested: wanted,
-			index,
-			resultsFile,
-			upcomingFiles: upcomingLoaded.filter((file): file is GamesFile => file !== null),
-			upcomingOk: upcomingLoaded.every((file) => file !== null)
-		};
+		loaded = { cutoff, requested: wanted, index, resultsFile };
 	}
 
 	// Nothing selection-derived is shown until the data matches the current cutoff and query.
@@ -86,11 +71,6 @@
 			? null
 			: selectResults(ready.resultsFile, cutoffState.cutoff)
 	);
-	const upcoming = $derived(
-		ready === null || cutoffState.cutoff === null
-			? []
-			: selectUpcoming(ready.upcomingFiles, cutoffState.cutoff)
-	);
 	const chosenPos = $derived(chosen === null ? -1 : dates.indexOf(chosen));
 	const earlier = $derived(chosenPos > 0 ? dates[chosenPos - 1] : null);
 	const later = $derived(
@@ -108,12 +88,6 @@
 	<p>Results aren't available right now.</p>
 {:else if dates.length === 0}
 	<p>No results up to your game day yet.</p>
-	<h2 class="card-head"><span>Upcoming</span></h2>
-	{#if ready.upcomingOk}
-		<UpcomingList days={upcoming} />
-	{:else}
-		<p>Upcoming games aren't available right now.</p>
-	{/if}
 {:else}
 	{#if chosen !== null}
 		<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
@@ -127,12 +101,6 @@
 		{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
 		{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
 	</nav>
-	<h2 class="card-head"><span>Upcoming</span></h2>
-	{#if ready.upcomingOk}
-		<UpcomingList days={upcoming} />
-	{:else}
-		<p>Upcoming games aren't available right now.</p>
-	{/if}
 {/if}
 
 <style>

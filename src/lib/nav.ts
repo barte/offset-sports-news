@@ -1,7 +1,7 @@
-export type NavIconName = 'news' | 'results' | 'standings' | 'settings';
+export type NavIconName = 'news' | 'results' | 'watch' | 'standings' | 'settings';
 
 export interface NavItem {
-	path: '/' | '/results' | '/standings' | '/settings';
+	path: '/' | '/results' | '/watch' | '/standings' | '/settings';
 	label: string;
 	icon: NavIconName;
 }
@@ -9,6 +9,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
 	{ path: '/', label: 'News', icon: 'news' },
 	{ path: '/results', label: 'Results', icon: 'results' },
+	{ path: '/watch', label: 'Watch', icon: 'watch' },
 	{ path: '/standings', label: 'Standings', icon: 'standings' },
 	{ path: '/settings', label: 'Settings', icon: 'settings' }
 ];

@@ -22,6 +22,10 @@
 	{:else if name === 'results'}
 		<rect x="3" y="6" width="18" height="12" rx="2" />
 		<path d="M12 6v12M6.5 12h2M15.5 12h2" />
+	{:else if name === 'watch'}
+		<rect x="3" y="4" width="18" height="13" rx="2" />
+		<path d="M8 21h8M12 17v4" />
+		<path d="M10.5 8.5v5l4-2.5z" />
 	{:else if name === 'standings'}
 		<path d="M4 6h2M4 12h2M4 18h2" />
 		<path d="M9 6h11M9 12h11M9 18h11" />

@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest';
 import type { GameDate } from './game-date';
 import {
 	getCutoffGameDate,
+	getWatchSettings,
 	parseSettings,
 	serializeSettings,
 	withCutoff,
+	withFollowedTeam,
 	withoutCutoff,
-	withSourceEnabled
+	withRacePicks,
+	withSourceEnabled,
+	type Settings
 } from './settings';
 
 const valid =
@@ -93,5 +97,93 @@ describe('withSourceEnabled', () => {
 		const input = { version: 1 as const, leagues: {}, disabledSources: ['cbs'] };
 		withSourceEnabled(input, 'yahoo', false);
 		expect(input.disabledSources).toEqual(['cbs']);
+	});
+});
+
+describe('watch settings', () => {
+	const DEFAULTS = { followedTeams: [], racePicks: false };
+	const withWatch = (watch: string): string =>
+		`{"version":1,"leagues":{"nhl":{"cutoffGameDate":"2026-12-02"}},"disabledSources":["cbs"],"watch":${watch}}`;
+	const watched: Settings = {
+		version: 1,
+		leagues: { nhl: { cutoffGameDate: '2026-12-02' as GameDate } },
+		disabledSources: ['cbs'],
+		watch: { nhl: { followedTeams: ['DET', 'VGK'], racePicks: true } }
+	};
+
+	it('keeps settings without watch unchanged', () => {
+		expect(parseSettings(valid)?.watch).toBeUndefined();
+		expect(serializeSettings(parseSettings(valid)!)).toBe(valid);
+	});
+	it('parses watch settings', () =>
+		expect(
+			getWatchSettings(
+				parseSettings(withWatch('{"nhl":{"followedTeams":["VGK","DET"],"racePicks":true}}')),
+				'nhl'
+			)
+		).toEqual({ followedTeams: ['DET', 'VGK'], racePicks: true }));
+	it.each([
+		['"x"', DEFAULTS],
+		['[]', DEFAULTS],
+		['{"nhl":"x"}', DEFAULTS],
+		['{"nhl":{"followedTeams":"DET"}}', DEFAULTS],
+		[
+			'{"nhl":{"followedTeams":["DET","det","DETROIT",7,"DET"],"racePicks":"yes"}}',
+			{ followedTeams: ['DET'], racePicks: false }
+		]
+	])('malformed watch %s keeps the cutoff', (watch, expected) => {
+		const parsed = parseSettings(withWatch(watch));
+		expect(parsed?.leagues.nhl?.cutoffGameDate).toBe('2026-12-02');
+		expect(parsed?.disabledSources).toEqual(['cbs']);
+		expect(getWatchSettings(parsed, 'nhl')).toEqual(expected);
+	});
+	it('returns the defaults for null settings and an unknown league', () => {
+		expect(getWatchSettings(null, 'nhl')).toEqual(DEFAULTS);
+		expect(getWatchSettings(watched, 'shl')).toEqual(DEFAULTS);
+	});
+	it('withFollowedTeam adds a team, sorted and unique', () => {
+		const once = withFollowedTeam(watched, 'nhl', 'BOS', true);
+		expect(getWatchSettings(once, 'nhl').followedTeams).toEqual(['BOS', 'DET', 'VGK']);
+		expect(
+			getWatchSettings(withFollowedTeam(once, 'nhl', 'BOS', true), 'nhl').followedTeams
+		).toEqual(['BOS', 'DET', 'VGK']);
+	});
+	it('withFollowedTeam removes a team', () =>
+		expect(
+			getWatchSettings(withFollowedTeam(watched, 'nhl', 'DET', false), 'nhl').followedTeams
+		).toEqual(['VGK']));
+	it('withFollowedTeam creates settings without a cutoff from nothing', () =>
+		expect(withFollowedTeam(null, 'nhl', 'DET', true)).toEqual({
+			version: 1,
+			leagues: {},
+			disabledSources: [],
+			watch: { nhl: { followedTeams: ['DET'], racePicks: false } }
+		}));
+	it('withRacePicks switches on and off and keeps the teams', () => {
+		const off = withRacePicks(watched, 'nhl', false);
+		expect(getWatchSettings(off, 'nhl')).toEqual({
+			followedTeams: ['DET', 'VGK'],
+			racePicks: false
+		});
+		expect(getWatchSettings(withRacePicks(off, 'nhl', true), 'nhl').racePicks).toBe(true);
+	});
+	it('every writer preserves watch', () => {
+		expect(withCutoff(watched, 'nhl', '2026-12-01' as GameDate).watch).toEqual(watched.watch);
+		expect(withoutCutoff(watched, 'nhl')?.watch).toEqual(watched.watch);
+		expect(withSourceEnabled(watched, 'yahoo', false).watch).toEqual(watched.watch);
+		for (const next of [
+			withFollowedTeam(watched, 'nhl', 'BOS', true),
+			withRacePicks(watched, 'nhl', false)
+		]) {
+			expect(next.leagues.nhl?.cutoffGameDate).toBe('2026-12-02');
+			expect(next.disabledSources).toEqual(['cbs']);
+		}
+	});
+	it('round-trips watch settings', () =>
+		expect(parseSettings(serializeSettings(watched))).toEqual(watched));
+	it('does not mutate its input', () => {
+		withFollowedTeam(watched, 'nhl', 'BOS', true);
+		withRacePicks(watched, 'nhl', false);
+		expect(watched.watch).toEqual({ nhl: { followedTeams: ['DET', 'VGK'], racePicks: true } });
 	});
 });
