@@ -5,7 +5,7 @@ import { CutoffState } from './cutoff-state.svelte';
 import { SettingsState } from './settings-state.svelte';
 
 // dataUrl reads $app/paths; the state only needs a stable URL here.
-vi.mock('../news/data-url', () => ({ dataUrl: (path: string) => `/data/${path}` }));
+vi.mock('../data/data-url', () => ({ dataUrl: (path: string) => `/data/${path}` }));
 
 const gd = (s: string): GameDate => s as GameDate;
 
@@ -105,7 +105,7 @@ describe('CutoffState', () => {
 		const { state } = setup('2026-12-10');
 		await state.loadSchedule();
 		expect(state.scheduleDone).toBe(true);
-		expect(state.schedule).toBeNull();
+		expect(state.gameDays).toBeNull();
 		expect(state.result).toEqual({
 			instant: new Date('2026-12-11T12:00:00Z'),
 			nextGameDate: null
@@ -126,6 +126,21 @@ describe('CutoffState', () => {
 			nextGameDate: null
 		});
 		expect(state.stepTarget).toBeNull();
+	});
+
+	it('has no game days before the schedule loads', () => {
+		expect(setup('2026-12-12').state.gameDays).toBeNull();
+	});
+
+	it('exposes the game days of a loaded schedule', async () => {
+		expect((await loaded('2026-12-12')).state.gameDays).toEqual(schedule.gameDays);
+	});
+
+	it('has no game days for a malformed schedule', async () => {
+		serve(() => Response.json({ ...schedule, coverage: null }));
+		const { state } = setup('2026-12-12');
+		await state.loadSchedule();
+		expect(state.gameDays).toBeNull();
 	});
 
 	it('stepForward moves the cutoff one game day', async () => {

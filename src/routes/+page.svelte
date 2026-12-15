@@ -11,12 +11,11 @@
 	import StepButton from '../lib/components/StepButton.svelte';
 	import type { GameDate } from '../lib/core/game-date';
 	import { isOlderThanWindow } from '../lib/core/games';
-	import { validGameDays } from '../lib/core/schedule-cutoff';
 	import { nhl } from '../lib/leagues/nhl';
 	import { formatGameDate, cutoffWindowText } from '../lib/format';
-	import { dataUrl } from '../lib/news/data-url';
+	import { dataUrl } from '../lib/data/data-url';
 	import { groupByGameDay } from '../lib/news/group';
-	import { fetchJson } from '../lib/news/load';
+	import { fetchJson } from '../lib/data/fetch-json';
 	import {
 		NEWS_PAGE_SIZE,
 		pageOfGroups,
@@ -63,9 +62,7 @@
 				)
 	);
 
-	const groups = $derived(
-		groupByGameDay(visible, validGameDays(cutoffState.schedule), nhl.timeZone)
-	);
+	const groups = $derived(groupByGameDay(visible, cutoffState.gameDays, nhl.timeZone));
 
 	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
 	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
@@ -111,7 +108,7 @@
 	});
 
 	async function loadNews(token: number, instant: Date): Promise<void> {
-		const index = parseNewsIndex(await fetchJson<unknown>(dataUrl('nhl/news/index.json')));
+		const index = parseNewsIndex(await fetchJson(dataUrl('nhl/news/index.json')));
 		if (token !== requestCounter) return;
 		if (index === null) {
 			loaded = [];
@@ -119,9 +116,7 @@
 			return;
 		}
 		const days = daysToLoad(index, instant, NEWS_DAYS_TO_LOAD);
-		const files = await Promise.all(
-			days.map((day) => fetchJson<unknown>(dataUrl(`nhl/news/${day}.json`)))
-		);
+		const files = await Promise.all(days.map((day) => fetchJson(dataUrl(`nhl/news/${day}.json`))));
 		if (token !== requestCounter) return;
 		loaded = files.flatMap((file) => (Array.isArray(file) ? file.filter(isArticle) : []));
 		status = 'ready';

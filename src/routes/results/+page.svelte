@@ -18,8 +18,8 @@
 		type LoadJson,
 		type ResultsData
 	} from '../../lib/leagues/page-data';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { pageTitle } from '../../lib/page-title';
 
@@ -31,7 +31,7 @@
 
 	let loaded = $state<ResultsData | null>(null);
 	let requestCounter = 0;
-	const loadJson: LoadJson = (path) => fetchJson<unknown>(dataUrl(path));
+	const loadJson: LoadJson = (path) => fetchJson(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;

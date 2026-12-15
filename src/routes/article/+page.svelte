@@ -4,8 +4,8 @@
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import SourceName from '../../lib/components/SourceName.svelte';
 	import { formatArticleTime } from '../../lib/format';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { parsePageParam } from '../../lib/news/paging';
 	import { findReadableArticle } from '../../lib/news/select';
 	import { NHL_SOURCE_IDS, sourceName } from '../../lib/news/sources';
@@ -44,7 +44,7 @@
 		if (cutoff === null || !isDayKey(day)) return;
 		const requestedDay = day;
 		const token = ++requestCounter;
-		void fetchJson<unknown>(dataUrl(`nhl/news/${requestedDay}.json`)).then((file) => {
+		void fetchJson(dataUrl(`nhl/news/${requestedDay}.json`)).then((file) => {
 			if (token !== requestCounter) return;
 			articles = Array.isArray(file) ? file : [];
 			loadedDay = requestedDay;

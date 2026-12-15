@@ -16,8 +16,8 @@
 	} from '../../lib/leagues/standings-query';
 	import { standingsSections } from '../../lib/leagues/standings-views';
 	import { parseStandingsSnapshot } from '../../lib/leagues/validate';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { pageTitle } from '../../lib/page-title';
 
@@ -44,7 +44,7 @@
 
 	async function load(token: number, cutoff: GameDate): Promise<void> {
 		const snapshot = parseStandingsSnapshot(
-			await fetchJson<unknown>(dataUrl(`nhl/standings/${cutoff}.json`)),
+			await fetchJson(dataUrl(`nhl/standings/${cutoff}.json`)),
 			cutoff
 		);
 		if (token !== requestCounter) return;
