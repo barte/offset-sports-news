@@ -71,7 +71,7 @@ export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): stri
 }
 
 /** Labels how a finished game ended: "Final", "Final/OT" or "Final/SO". */
-export function finalLabel(end: GameEnd): string {
+function finalLabel(end: GameEnd): string {
 	return end === 'REG' ? 'Final' : `Final/${end}`;
 }
 

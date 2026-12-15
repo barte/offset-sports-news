@@ -8,11 +8,6 @@ export interface GameDay {
 
 export const FALLBACK_HOUR_UTC = 12;
 
-/** The cutoff instant only; see computeCutoff. */
-export function computeCutoffInstant(cutoffGameDate: GameDate, gameDays: readonly GameDay[]): Date {
-	return computeCutoff(cutoffGameDate, gameDays).instant;
-}
-
 export interface Cutoff {
 	instant: Date;
 	/** The game date whose first start set the instant; null whenever the D+1 fallback was used. */

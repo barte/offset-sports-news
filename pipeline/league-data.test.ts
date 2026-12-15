@@ -216,13 +216,11 @@ describe('buildLeagueFiles', () => {
 		expect(files.has('nhl/games/index.json')).toBe(false);
 	});
 
-	it('uses a previous schedule with unparseable JSON as not fresh', async () => {
-		const files = await buildLeagueFiles(
-			fakeAdapter({ schedule: null }),
-			fakeDeps({ 'nhl/schedule.json': 'garbage' }),
-			NOW
-		);
+	it('omits a previous schedule with unparseable JSON and logs why', async () => {
+		const deps = fakeDeps({ 'nhl/schedule.json': 'garbage' });
+		const files = await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
 		expect(files.has('nhl/schedule.json')).toBe(false);
+		expect(deps.logged).toContain('schedule: previous schedule.json is invalid, omitting it');
 	});
 
 	it('trusts the game days of a reused previous schedule for standings', async () => {
@@ -446,12 +444,6 @@ describe('buildLeagueFiles', () => {
 		expect(files.has('nhl/schedule.json')).toBe(false);
 		expect(files.has('nhl/games/index.json')).toBe(false);
 		expect(files.has('nhl/games/2026-12-01.json')).toBe(false);
-	});
-
-	it('logs a distinct message for an unparseable previous schedule', async () => {
-		const deps = fakeDeps({ 'nhl/schedule.json': 'garbage' });
-		await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
-		expect(deps.logged).toContain('schedule: previous schedule.json is invalid, omitting it');
 	});
 });
 

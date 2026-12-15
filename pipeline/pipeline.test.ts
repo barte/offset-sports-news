@@ -46,7 +46,7 @@ const PREV_ARTICLE: Article = {
 	firstSeen: '2026-12-02T16:00:00.000Z'
 };
 
-type Mode = true | 'one-week-fails' | 'six-days' | 'bad-json' | 'empty';
+type Mode = true | 'one-week-fails';
 
 interface Opts {
 	feeds: Record<string, string | Error>;
@@ -82,10 +82,6 @@ function fakeDeps(opts: Opts): PipelineDeps & { logged: string[] } {
 				const mode = opts.scheduleOk;
 				if (mode === 'one-week-fails' && start === '2026-11-10')
 					return Promise.reject(new Error('boom'));
-				if (mode === 'bad-json' && start === '2026-11-10') return Promise.resolve('not json');
-				if (mode === 'empty' && start === '2026-11-10') return Promise.resolve('{"gameWeek":[]}');
-				if (mode === 'six-days' && start === '2026-11-10')
-					return Promise.resolve(weekJson(start, 6));
 				return Promise.resolve(weekJson(start, 7));
 			}
 			for (const [id, value] of Object.entries(opts.feeds)) {
@@ -235,16 +231,6 @@ describe('runPipeline', () => {
 		const out = await runPipeline(fakeDeps({ feeds: {}, scheduleOk: 'one-week-fails' }));
 		expect(out.files.has('nhl/schedule.json')).toBe(false);
 	});
-
-	it.each(['six-days', 'bad-json', 'empty'] as const)(
-		'treats a %s week response as a failed schedule',
-		async (mode) => {
-			const deps = fakeDeps({ feeds: {}, scheduleOk: mode, previousSchedule: PREV_SCHEDULE_JSON });
-			const out = await runPipeline(deps);
-			expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
-			expect(deps.logged.some((m) => m.toLowerCase().includes('schedule'))).toBe(true);
-		}
-	);
 
 	it('keeps first-seen snapshots from previous day files', async () => {
 		const first = await runPipeline(

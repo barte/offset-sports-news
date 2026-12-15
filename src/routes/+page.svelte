@@ -31,6 +31,7 @@
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
 	import { getCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../lib/settings/settings-state.svelte';
+	import { pageTitle } from '../lib/page-title';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
@@ -126,6 +127,12 @@
 		status = 'ready';
 	}
 </script>
+
+<svelte:head><title>{pageTitle('News')}</title></svelte:head>
+
+{#if cutoffState.cutoff !== null}
+	<h1 class="visually-hidden">News</h1>
+{/if}
 
 {#if cutoffState.cutoff === null}
 	<NewsHero panel><SetCutoffPrompt /></NewsHero>

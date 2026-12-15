@@ -21,6 +21,7 @@
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
 	const requested = $derived(page.url.searchParams.get('date'));
@@ -63,6 +64,12 @@
 		chosenPos >= 0 && chosenPos < dates.length - 1 ? dates[chosenPos + 1] : null
 	);
 </script>
+
+<svelte:head><title>{pageTitle('Results')}</title></svelte:head>
+
+{#if cutoffState.cutoff !== null}
+	<h1 class="visually-hidden">Results</h1>
+{/if}
 
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />

@@ -10,6 +10,7 @@
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
 	import { getThemeContext } from '../../lib/settings/theme-state.svelte';
 	import type { ThemeChoice } from '../../lib/core/theme';
+	import { pageTitle } from '../../lib/page-title';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
@@ -29,6 +30,8 @@
 		settings.setCutoff(nhl.id, date);
 	}
 </script>
+
+<svelte:head><title>{pageTitle('Settings')}</title></svelte:head>
 
 <h1>Settings</h1>
 

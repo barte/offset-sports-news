@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import type { GameDate } from '../core/game-date';
+	import { UPCOMING_DAYS } from '../core/games';
 	import { formatGameDate } from '../format';
 	import type { GamesToWatch, WatchGame } from '../leagues/nhl-race';
 	import GameCard from './GameCard.svelte';
@@ -39,7 +40,7 @@
 {:else if result.kind === 'unavailable'}
 	<p>Games to watch isn't available right now.</p>
 {:else if result.kind === 'notYetPublished'}
-	<p>No games until then. They show up here a week before the game day.</p>
+	<p>No games until then. They show up here {UPCOMING_DAYS} days before the game day.</p>
 {:else if result.kind === 'notRegularSeason'}
 	<p>Games to watch covers the regular season.</p>
 {:else}

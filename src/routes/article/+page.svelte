@@ -12,6 +12,7 @@
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
 
@@ -50,6 +51,11 @@
 		});
 	});
 </script>
+
+<svelte:head>
+	<!-- Only the cutoff-filtered article may name the tab: a hidden headline must not leak. -->
+	<title>{pageTitle(cutoff !== null && article !== null ? article.title : 'Article')}</title>
+</svelte:head>
 
 {#if cutoff === null}
 	<SetCutoffPrompt />

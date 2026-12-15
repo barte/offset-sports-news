@@ -1,7 +1,6 @@
 export type NhlRule =
 	| { kind: 'all' }
 	| { kind: 'allExceptCategory'; categories: string[] }
-	| { kind: 'categoryEquals'; category: string }
 	| { kind: 'linkPathContains'; text: string };
 
 /** A source's text color per theme, as `#rrggbb`. */

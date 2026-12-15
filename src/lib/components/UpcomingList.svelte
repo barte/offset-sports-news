@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { UpcomingDay } from '../core/games';
+	import { UPCOMING_DAYS, type UpcomingDay } from '../core/games';
 	import { formatGameDate } from '../format';
 	import GameCard from './GameCard.svelte';
 
@@ -7,7 +7,7 @@
 </script>
 
 {#if days.length === 0}
-	<p>No regular-season games in the 7 days after your game day.</p>
+	<p>No regular-season games in the {UPCOMING_DAYS} days after your game day.</p>
 {:else}
 	{#each days as day (day.gameDate)}
 		<h3 class="date">{formatGameDate(day.gameDate)}</h3>

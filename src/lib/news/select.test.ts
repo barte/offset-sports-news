@@ -1,11 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Article } from './types';
-import {
-	NEWS_DAYS_TO_LOAD,
-	daysToLoad,
-	findReadableArticle,
-	selectVisibleArticles
-} from './select';
+import { daysToLoad, findReadableArticle, selectVisibleArticles } from './select';
 
 const cutoff = new Date('2026-12-03T00:30:00Z');
 const LISTED = ['dailyfaceoff', 'yahoo'];
@@ -56,7 +51,6 @@ describe('daysToLoad', () => {
 		).toEqual(['2026-12-01']));
 	it('loads nothing for an Invalid Date cutoff', () =>
 		expect(daysToLoad({ generatedAt: 'x', days: ['2026-12-01'] }, new Date('x'), 7)).toEqual([]));
-	it('exports the default window', () => expect(NEWS_DAYS_TO_LOAD).toBe(7));
 });
 
 describe('selectVisibleArticles', () => {
@@ -84,12 +78,6 @@ describe('selectVisibleArticles', () => {
 				LISTED
 			)
 		).toEqual([]));
-	it('skips malformed elements without throwing', () => {
-		const bad = { id: 'x' } as unknown as Article;
-		expect(selectVisibleArticles([bad, BEFORE_DFO], cutoff, [], LISTED).map((a) => a.id)).toEqual([
-			BEFORE_DFO.id
-		]);
-	});
 	it('breaks timestamp ties by id ascending', () => {
 		const t = '2026-12-02T20:00:00.000Z';
 		expect(
@@ -129,8 +117,8 @@ describe('selectVisibleArticles edge cases', () => {
 	});
 	it('returns nothing for an Invalid Date cutoff', () =>
 		expect(selectVisibleArticles([BEFORE_DFO], new Date('x'), [], LISTED)).toEqual([]));
-	it('skips null, number, string and array elements without throwing', () => {
-		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
+	it('skips null, number, string, array and incomplete elements without throwing', () => {
+		const junk = [null, 42, 'str', [BEFORE_DFO], { id: 'x' }] as unknown as Article[];
 		expect(
 			selectVisibleArticles([...junk, BEFORE_DFO], cutoff, [], LISTED).map((a) => a.id)
 		).toEqual([BEFORE_DFO.id]);
@@ -178,9 +166,10 @@ describe('findReadableArticle', () => {
 		expect(findReadableArticle([AT_CUTOFF], AT_CUTOFF.id, cutoff, LISTED)).toBeNull());
 	it('returns null for an Invalid Date cutoff', () =>
 		expect(findReadableArticle([BEFORE_DFO], BEFORE_DFO.id, new Date('x'), LISTED)).toBeNull());
-	it('skips null, number, string and array elements without throwing', () => {
-		const junk = [null, 42, 'str', [BEFORE_DFO]] as unknown as Article[];
+	it('skips null, number, string, array and incomplete elements without throwing', () => {
+		const junk = [null, 42, 'str', [BEFORE_DFO], { id: 'x' }] as unknown as Article[];
 		expect(findReadableArticle(junk, BEFORE_DFO.id, cutoff, LISTED)).toBeNull();
+		expect(findReadableArticle(junk, 'x', cutoff, LISTED)).toBeNull();
 		expect(findReadableArticle([...junk, BEFORE_DFO], BEFORE_DFO.id, cutoff, LISTED)).toEqual(
 			BEFORE_DFO
 		);
@@ -192,10 +181,6 @@ describe('findReadableArticle', () => {
 		expect(findReadableArticle([BEFORE_DFO], BEFORE_DFO.id, cutoff, LISTED)).toEqual(BEFORE_DFO));
 	it('returns null for an unknown id', () =>
 		expect(findReadableArticle([BEFORE_DFO], 'nope', cutoff, LISTED)).toBeNull());
-	it('skips malformed elements without throwing', () => {
-		const bad = { id: 'x' } as unknown as Article;
-		expect(findReadableArticle([bad], 'x', cutoff, LISTED)).toBeNull();
-	});
 	it('returns null for a visible article from an unlisted source', () =>
 		expect(
 			findReadableArticle(
