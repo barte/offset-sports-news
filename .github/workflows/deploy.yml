@@ -24,8 +24,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # No continue-on-error: run.ts exits 1 when nothing new was fetched (every feed, the schedule and standings failed), and then the job must fail so the live site and its data stay untouched.
-      - run: npm run pipeline -- --previous=https://barte.github.io/offset-sports-news/data
+      # No continue-on-error: on scheduled runs, run.ts exits 1 when nothing new was fetched (every feed, the schedule and standings failed), and then the job must fail so the live site and its data stay untouched.
+      # Pushes to main and manual runs pass --always-publish, so a hotfix deploys with the previous data even during an upstream outage.
+      - run: npm run pipeline -- --previous=https://barte.github.io/offset-sports-news/data ${{ github.event_name != 'schedule' && '--always-publish' || '' }}
       - run: npm run build
         env:
           BASE_PATH: /offset-sports-news
