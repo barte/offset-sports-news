@@ -181,4 +181,12 @@ describe('computeCutoff', () => {
 	])('reports %s', (_name, date, gameDays, instant, nextGameDate) =>
 		expect(at(date, gameDays)).toEqual({ instant, nextGameDate })
 	);
+
+	it.each(['2026-12-1', '2026-02-30', '', '2026-12-01T00:00:00Z'])(
+		'throws RangeError for the invalid D %j',
+		(bad) => {
+			expect(() => computeCutoff(d(bad), [])).toThrow(RangeError);
+			expect(() => computeCutoff(d(bad), days)).toThrow(RangeError);
+		}
+	);
 });

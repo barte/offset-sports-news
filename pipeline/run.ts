@@ -1,5 +1,6 @@
 import { createFileReader, createUrlReader, writeOutput } from './adapters/files';
 import { fetchText } from './adapters/http';
+import { errorMessage } from './helpers';
 import { runPipeline } from './pipeline';
 
 function arg(name: string, fallback: string): string {
@@ -32,6 +33,6 @@ async function main(): Promise<void> {
 }
 
 main().catch((error: unknown) => {
-	console.error(`pipeline failed: ${error instanceof Error ? error.message : String(error)}`);
+	console.error(`pipeline failed: ${errorMessage(error)}`);
 	process.exitCode = 1;
 });

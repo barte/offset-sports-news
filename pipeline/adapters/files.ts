@@ -1,6 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { mkdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
+import { errorMessage } from '../helpers';
 import type { PipelineOutput } from '../pipeline';
 import { USER_AGENT } from './http';
 
@@ -13,7 +14,7 @@ export function createFileReader(root: string): Reader {
 			return await readFile(join(root, path), 'utf8');
 		} catch (error) {
 			if ((error as NodeJS.ErrnoException).code === 'ENOENT') return null;
-			throw new Error(`Cannot read previous file ${path}: ${(error as Error).message}`, {
+			throw new Error(`Cannot read previous file ${path}: ${errorMessage(error)}`, {
 				cause: error
 			});
 		}
@@ -32,7 +33,7 @@ export function createUrlReader(baseUrl: string): Reader {
 				signal: AbortSignal.timeout(15_000)
 			});
 		} catch (error) {
-			throw new Error(`Cannot read previous ${path} from ${url}: ${(error as Error).message}`, {
+			throw new Error(`Cannot read previous ${path} from ${url}: ${errorMessage(error)}`, {
 				cause: error
 			});
 		}
@@ -41,7 +42,7 @@ export function createUrlReader(baseUrl: string): Reader {
 		try {
 			return await response.text();
 		} catch (error) {
-			throw new Error(`Cannot read previous ${path} from ${url}: ${(error as Error).message}`, {
+			throw new Error(`Cannot read previous ${path} from ${url}: ${errorMessage(error)}`, {
 				cause: error
 			});
 		}
