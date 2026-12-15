@@ -12,12 +12,14 @@ function replyWith(response: () => Response): void {
 
 describe('createUrlReader', () => {
 	it('joins base and path with one slash', async () => {
-		const fetchMock = vi.fn(() => Promise.resolve(new Response('{"a":1}')));
+		const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<Response>>(() =>
+			Promise.resolve(new Response('{"a":1}'))
+		);
 		vi.stubGlobal('fetch', fetchMock);
 		await expect(createUrlReader(BASE)('/nhl/a.json')).resolves.toBe('{"a":1}');
-		const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+		const [url, init] = fetchMock.mock.calls[0];
 		expect(url).toBe('https://x.test/data/nhl/a.json');
-		expect((init.headers as Record<string, string>)['User-Agent']).toBe(USER_AGENT);
+		expect(new Headers(init?.headers).get('User-Agent')).toBe(USER_AGENT);
 	});
 
 	it('returns null on 404', async () => {
