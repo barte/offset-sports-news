@@ -1,5 +1,12 @@
 import { compareStrings } from '../core/compare';
 import { wildCardView, type WildCardView } from './nhl-wild-card';
+import {
+	conferenceRows,
+	hasUniqueTeams,
+	inRankOrder,
+	twoDivisions,
+	type RankKey
+} from './standings-shape';
 import type { StandingsRow, StandingsSnapshot } from './types';
 
 export type StandingsViewKind = 'wildcard' | 'division' | 'conference' | 'league';
@@ -18,26 +25,10 @@ export interface StandingsSection {
 	rows: RankedRow[];
 }
 
-type RankKey = 'divisionRank' | 'conferenceRank' | 'leagueRank';
-
-/**
- * Orders rows by one of the NHL's ranks. Returns null unless those ranks are exactly 1..n, so a
- * duplicate or a gap never turns into a table in a guessed order.
- */
-function ranked(rows: StandingsRow[], key: RankKey): RankedRow[] | null {
-	if (rows.length === 0) return null;
-	const sorted = [...rows].sort((a, b) => a[key] - b[key]);
-	if (sorted.some((row, index) => row[key] !== index + 1)) return null;
-	return sorted.map((team) => ({ rank: team[key], team }));
-}
-
-function uniqueTeams(rows: StandingsRow[]): boolean {
-	return new Set(rows.map((row) => row.teamAbbrev)).size === rows.length;
-}
-
-function conferenceRows(snapshot: StandingsSnapshot, conference: string): StandingsRow[] | null {
-	const rows = snapshot.rows.filter((row) => row.conference === conference);
-	return rows.length > 0 && uniqueTeams(rows) ? rows : null;
+/** Rows ordered by one of the NHL's ranks, each with that rank; null unless the ranks are exactly 1..n. */
+function rankedRows(rows: readonly StandingsRow[], key: RankKey): RankedRow[] | null {
+	const sorted = inRankOrder(rows, key);
+	return sorted === null ? null : sorted.map((team) => ({ rank: team[key], team }));
 }
 
 function byRank(rows: StandingsRow[], key: RankKey): RankedRow[] {
@@ -72,22 +63,14 @@ export function divisionSections(
 ): StandingsSection[] | null {
 	const rows = conferenceRows(snapshot, conference);
 	if (!rows) return null;
-
-	const byDivision = new Map<string, StandingsRow[]>();
-	for (const row of rows) {
-		const list = byDivision.get(row.division) ?? [];
-		list.push(row);
-		byDivision.set(row.division, list);
-	}
-	if (byDivision.size !== 2) return null;
+	const groups = twoDivisions(rows);
+	if (!groups) return null;
 
 	const sections: StandingsSection[] = [];
-	for (const teams of byDivision.values()) {
-		const name = teams[0].divisionName;
-		if (teams.some((team) => team.divisionName !== name)) return null;
-		const list = ranked(teams, 'divisionRank');
+	for (const teams of groups) {
+		const list = rankedRows(teams, 'divisionRank');
 		if (!list) return null;
-		sections.push({ heading: name, divider: false, rows: list });
+		sections.push({ heading: teams[0].divisionName, divider: false, rows: list });
 	}
 	const name = (s: StandingsSection): string => s.heading ?? '';
 	return sections.sort((a, b) => compareStrings(name(a), name(b)));
@@ -100,15 +83,15 @@ export function conferenceSections(
 ): StandingsSection[] | null {
 	const rows = conferenceRows(snapshot, conference);
 	if (!rows) return null;
-	const list = ranked(rows, 'conferenceRank');
+	const list = rankedRows(rows, 'conferenceRank');
 	if (!list) return null;
 	return [{ heading: rows[0].conferenceName, divider: false, rows: list }];
 }
 
 /** All teams in one unheaded section, ordered and ranked by leagueRank. */
 export function leagueSections(snapshot: StandingsSnapshot): StandingsSection[] | null {
-	if (!uniqueTeams(snapshot.rows)) return null;
-	const list = ranked(snapshot.rows, 'leagueRank');
+	if (!hasUniqueTeams(snapshot.rows)) return null;
+	const list = rankedRows(snapshot.rows, 'leagueRank');
 	if (!list) return null;
 	return [{ heading: null, divider: false, rows: list }];
 }

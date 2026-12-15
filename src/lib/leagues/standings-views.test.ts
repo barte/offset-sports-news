@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../core/game-date';
+import { row } from './standings-fixtures';
 import type { StandingsRow, StandingsSnapshot } from './types';
 import {
 	conferenceSections,
@@ -7,36 +8,6 @@ import {
 	leagueSections,
 	standingsSections
 } from './standings-views';
-
-function row(overrides: Partial<StandingsRow>): StandingsRow {
-	return {
-		teamAbbrev: 'AAA',
-		teamName: 'Team',
-		teamCommonName: 'Team',
-		conference: 'E',
-		conferenceName: 'Eastern',
-		division: 'A',
-		divisionName: 'Atlantic',
-		divisionRank: 1,
-		conferenceRank: 1,
-		wildCardRank: 0,
-		leagueRank: 1,
-		gamesPlayed: 20,
-		wins: 10,
-		losses: 8,
-		otLosses: 2,
-		points: 22,
-		pointPct: 0.55,
-		regulationWins: 8,
-		goalDiff: 0,
-		l10Wins: 5,
-		l10Losses: 4,
-		l10OtLosses: 1,
-		streakCode: 'W',
-		streakCount: 1,
-		...overrides
-	};
-}
 
 const CONFERENCES = {
 	E: {
@@ -175,13 +146,6 @@ describe('divisionSections', () => {
 		expect(divisionSections(snap(rows), 'E')).toBeNull();
 	});
 
-	it('returns null when divisionRank does not start at 1', () => {
-		const rows = all().map((r) =>
-			r.division === 'A' ? { ...r, divisionRank: r.divisionRank + 1 } : r
-		);
-		expect(divisionSections(snap(rows), 'E')).toBeNull();
-	});
-
 	it('returns null for one or three divisions', () => {
 		const one = conference('E').filter((r) => r.division === 'A');
 		expect(divisionSections(snap(one), 'E')).toBeNull();
@@ -230,13 +194,6 @@ describe('conferenceSections', () => {
 		find(rows, (r) => r.conference === 'E' && r.conferenceRank === 5).conferenceRank = 4;
 		expect(conferenceSections(snap(rows), 'E')).toBeNull();
 	});
-
-	it('returns null when conferenceRank does not start at 1', () => {
-		const rows = all().map((r) =>
-			r.conference === 'E' ? { ...r, conferenceRank: r.conferenceRank + 1 } : r
-		);
-		expect(conferenceSections(snap(rows), 'E')).toBeNull();
-	});
 });
 
 describe('leagueSections', () => {
@@ -270,16 +227,6 @@ describe('leagueSections', () => {
 	it('returns null when two teams share a leagueRank', () => {
 		const rows = all();
 		find(rows, (r) => r.leagueRank === 6).leagueRank = 5;
-		expect(leagueSections(snap(rows))).toBeNull();
-	});
-
-	it('returns null when a leagueRank is skipped', () => {
-		const rows = all().filter((r) => r.leagueRank !== 7);
-		expect(leagueSections(snap(rows))).toBeNull();
-	});
-
-	it('returns null when leagueRank does not start at 1', () => {
-		const rows = all().map((r) => ({ ...r, leagueRank: r.leagueRank + 1 }));
 		expect(leagueSections(snap(rows))).toBeNull();
 	});
 });
