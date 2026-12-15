@@ -3,6 +3,7 @@ import type { ScheduleFile } from '../src/lib/core/data-files';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
 import type { Article, NewsIndex } from '../src/lib/news/types';
 import { NHL_TEAM_COUNT } from './transform/nhl-standings';
+import { hasUsableOutput } from './output-guard';
 import { runPipeline, type PipelineDeps } from './pipeline';
 
 vi.mock('./transform/to-article', async (importOriginal) => {
@@ -46,7 +47,7 @@ const PREV_ARTICLE: Article = {
 	firstSeen: '2026-12-02T16:00:00.000Z'
 };
 
-type Mode = true | 'one-week-fails';
+type Mode = boolean | 'one-week-fails';
 
 interface Opts {
 	feeds: Record<string, string | Error>;
@@ -80,7 +81,7 @@ function fakeDeps(opts: Opts): PipelineDeps & { logged: string[] } {
 			if (url.startsWith('https://api-web.nhle.com/v1/schedule/')) {
 				const start = url.split('/').pop()!;
 				const mode = opts.scheduleOk;
-				if (mode === 'one-week-fails' && start === '2026-11-10')
+				if (mode === false || (mode === 'one-week-fails' && start === '2026-11-10'))
 					return Promise.reject(new Error('boom'));
 				return Promise.resolve(weekJson(start, 7));
 			}
@@ -201,6 +202,32 @@ describe('runPipeline', () => {
 		const out = await runPipeline(deps);
 		expect(out.files.has('nhl/news/2026-12-03.json')).toBe(true);
 		expect(deps.logged.some((m) => m.includes('yahoo'))).toBe(true);
+	});
+
+	it('counts the feeds that were fetched', async () => {
+		const deps = fakeDeps({
+			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: new Error('boom') },
+			scheduleOk: true
+		});
+		expect((await runPipeline(deps)).fetched.feeds).toBe(1);
+	});
+
+	it('counts nothing fetched when every feed and the schedule fail, even with history', async () => {
+		const out = await runPipeline(
+			fakeDeps({
+				feeds: { dailyfaceoff: new Error('down'), yahoo: new Error('down') },
+				scheduleOk: false,
+				previousSchedule: PREV_SCHEDULE_JSON,
+				previousFiles: {
+					'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] }),
+					'nhl/news/2026-12-02.json': JSON.stringify([PREV_ARTICLE])
+				}
+			})
+		);
+		expect(out.fetched).toEqual({ feeds: 0, schedule: false, standings: 0 });
+		expect(out.files.has('nhl/news/2026-12-02.json')).toBe(true);
+		expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
+		expect(hasUsableOutput(out)).toBe(false);
 	});
 
 	it('continues when converting one source throws and logs it', async () => {

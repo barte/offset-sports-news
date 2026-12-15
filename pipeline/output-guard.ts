@@ -1,7 +1,11 @@
 import type { PipelineOutput } from './pipeline';
 
-/** False when every news source and the schedule failed: then nothing is written. */
+/**
+ * False when nothing new was fetched this run: every news feed, the schedule and every standings
+ * date failed. Then nothing is written, even if previous data could be republished, so the run
+ * fails visibly and the live site keeps its last complete data.
+ */
 export function hasUsableOutput(output: PipelineOutput): boolean {
-	const hasNews = [...output.files.keys()].some((key) => key.startsWith('nhl/news/20'));
-	return hasNews || output.files.has('nhl/schedule.json');
+	const { feeds, schedule, standings } = output.fetched;
+	return feeds > 0 || schedule || standings > 0;
 }

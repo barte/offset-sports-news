@@ -47,6 +47,8 @@ function inRange(date: GameDate, from: GameDate, to: GameDate): boolean {
 interface ScheduleResult {
 	/** True when a schedule.json is written this run (new or reused). */
 	written: boolean;
+	/** True only when the schedule was fetched this run, not reused. */
+	fetched: boolean;
 	/** Game days to use for standings finality, or null when unknown. */
 	gameDays: GameDay[] | null;
 	games: Game[] | null;
@@ -70,25 +72,25 @@ async function writeSchedule(
 			gameDays: schedule.gameDays
 		};
 		files.set(path, JSON.stringify(file));
-		return { written: true, gameDays: schedule.gameDays, games: schedule.games };
+		return { written: true, fetched: true, gameDays: schedule.gameDays, games: schedule.games };
 	}
 	const text = await deps.readPrevious(path);
 	if (text === null) {
 		deps.log('schedule: no previous schedule, omitting schedule.json');
-		return { written: false, gameDays: null, games: null };
+		return { written: false, fetched: false, gameDays: null, games: null };
 	}
 	const previous = tryParse(text);
 	if (!isRecord(previous)) {
 		deps.log('schedule: previous schedule.json is invalid, omitting it');
-		return { written: false, gameDays: null, games: null };
+		return { written: false, fetched: false, gameDays: null, games: null };
 	}
 	if (!isFresh(previous.generatedAt, now, MAX_REUSE_AGE_MS)) {
 		deps.log('schedule: previous schedule.json is older than 24 hours, omitting it');
-		return { written: false, gameDays: null, games: null };
+		return { written: false, fetched: false, gameDays: null, games: null };
 	}
 	deps.log('schedule: keeping the previous schedule.json');
 	files.set(path, text);
-	return { written: true, gameDays: validGameDays(previous), games: null };
+	return { written: true, fetched: false, gameDays: validGameDays(previous), games: null };
 }
 
 interface PreviousIndex {
@@ -176,7 +178,14 @@ async function writeGames(
 	return [...kept.values()].flatMap(({ parsed }) => parsed.games);
 }
 
-/** Writes the standings files and returns the newest snapshot written, or null when none was. */
+interface StandingsResult {
+	/** The newest snapshot written, or null when none was. */
+	newest: StandingsSnapshot | null;
+	/** Dates fetched successfully this run. */
+	fetched: number;
+}
+
+/** Writes the standings files, fetching what isn't final yet. */
 async function writeStandings(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
@@ -184,7 +193,7 @@ async function writeStandings(
 	gameDays: readonly GameDay[] | null,
 	today: GameDate,
 	now: Date
-): Promise<StandingsSnapshot | null> {
+): Promise<StandingsResult> {
 	const prefix = `${adapter.league.id}/standings`;
 	const from = addDays(today, -DAYS_BACK);
 	const { index } = await readPreviousIndex(deps, prefix);
@@ -203,7 +212,8 @@ async function writeStandings(
 				);
 	const kept: GameDate[] = [];
 	let newest: StandingsSnapshot | null = null;
-	let fetched = 0;
+	let attempted = 0;
+	let succeeded = 0;
 	const limit = createFailureLimit(MAX_CONSECUTIVE_FAILURES, () =>
 		deps.log(
 			`standings: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
@@ -220,7 +230,8 @@ async function writeStandings(
 		let snapshot: StandingsSnapshot | null = null;
 		if (!limit.stopped) {
 			snapshot = await adapter.fetchStandings(date);
-			fetched++;
+			attempted++;
+			if (snapshot !== null) succeeded++;
 			limit.record(snapshot !== null);
 		}
 		if (snapshot !== null) {
@@ -238,12 +249,12 @@ async function writeStandings(
 			newest = previous.parsed;
 		}
 	}
-	deps.log(`standings: fetched ${fetched} dates, kept ${kept.length}`);
+	deps.log(`standings: fetched ${attempted} dates, kept ${kept.length}`);
 	if (kept.length > 0) {
 		const out: DateIndex = { generatedAt: now.toISOString(), dates: kept };
 		files.set(`${prefix}/index.json`, JSON.stringify(out));
 	}
-	return newest;
+	return { newest, fetched: succeeded };
 }
 
 /** The fetchedAt a previous standings file was stamped with, or null when it has none. */
@@ -327,23 +338,34 @@ async function writeLogos(
 	}
 }
 
+export interface LeagueFiles {
+	/** Keyed by path relative to the data root. */
+	files: Map<string, string>;
+	/** True only when the schedule was fetched this run, not reused. */
+	scheduleFetched: boolean;
+	/** Standings dates fetched successfully this run. */
+	standingsFetched: number;
+}
+
 /**
- * Schedule, games and standings files for one league, keyed by path relative
- * to the data root. Read errors from deps.readPrevious propagate on purpose.
+ * Schedule, games, standings and logo files for one league, plus what was fetched fresh this
+ * run. Read errors from deps.readPrevious propagate on purpose.
  */
 export async function buildLeagueFiles(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
 	now: Date
-): Promise<Map<string, string>> {
+): Promise<LeagueFiles> {
 	const files = new Map<string, string>();
 	const today = todayInTimeZone(now, adapter.league.timeZone);
 	const from = addDays(today, -DAYS_BACK);
 	const to = addDays(today, DAYS_AHEAD);
-	const { written, gameDays, games } = await writeSchedule(adapter, deps, files, from, to, now);
+	const schedule = await writeSchedule(adapter, deps, files, from, to, now);
 	// Games are only served alongside a schedule: without schedule.json the cutoff falls back and no results show.
-	const writtenGames = written ? await writeGames(adapter, deps, files, games, from, to, now) : [];
-	const newest = await writeStandings(adapter, deps, files, gameDays, today, now);
-	await writeLogos(adapter, deps, files, collectAbbrevs(writtenGames, newest), now);
-	return files;
+	const writtenGames = schedule.written
+		? await writeGames(adapter, deps, files, schedule.games, from, to, now)
+		: [];
+	const standings = await writeStandings(adapter, deps, files, schedule.gameDays, today, now);
+	await writeLogos(adapter, deps, files, collectAbbrevs(writtenGames, standings.newest), now);
+	return { files, scheduleFetched: schedule.fetched, standingsFetched: standings.fetched };
 }

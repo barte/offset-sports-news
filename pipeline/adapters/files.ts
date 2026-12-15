@@ -50,7 +50,10 @@ export function createUrlReader(baseUrl: string): Reader {
 }
 
 /** Writes into a temp dir under root, then swaps it in for root/nhl. */
-export async function writeOutput(root: string, output: PipelineOutput): Promise<void> {
+export async function writeOutput(
+	root: string,
+	output: Pick<PipelineOutput, 'files'>
+): Promise<void> {
 	await mkdir(root, { recursive: true });
 	const suffix = randomBytes(6).toString('hex');
 	const tmp = join(root, `.tmp-nhl-${suffix}`);

@@ -19,8 +19,19 @@ export interface PipelineDeps {
 	log(message: string): void;
 }
 
+/** What this run fetched fresh; reused previous data doesn't count. */
+export interface FetchCounts {
+	/** News sources whose feed was fetched and parsed. */
+	feeds: number;
+	/** The schedule fetch succeeded. */
+	schedule: boolean;
+	/** Standings dates fetched successfully. */
+	standings: number;
+}
+
 export interface PipelineOutput {
 	files: Map<string, string>;
+	fetched: FetchCounts;
 }
 
 const INDEX_PATH = 'nhl/news/index.json';
@@ -124,8 +135,14 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));
 	files.set(INDEX_PATH, JSON.stringify({ generatedAt: nowIso, days }));
 
-	for (const [path, text] of await buildLeagueFiles(createNhlAdapter(deps), deps, now)) {
-		files.set(path, text);
-	}
-	return { files };
+	const league = await buildLeagueFiles(createNhlAdapter(deps), deps, now);
+	for (const [path, text] of league.files) files.set(path, text);
+	return {
+		files,
+		fetched: {
+			feeds: feeds.length,
+			schedule: league.scheduleFetched,
+			standings: league.standingsFetched
+		}
+	};
 }

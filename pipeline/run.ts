@@ -23,7 +23,7 @@ async function main(): Promise<void> {
 		log
 	});
 	if (!hasUsableOutput(output)) {
-		log('every source and the schedule failed, writing nothing');
+		log('nothing new was fetched (every feed, the schedule and standings failed), writing nothing');
 		process.exitCode = 1;
 		return;
 	}
