@@ -39,7 +39,7 @@
 		const token = ++requestCounter;
 		void loadWatchData(nhl.id, cutoff, next, loadJson, () => token === requestCounter).then(
 			(data) => {
-				if (data !== null) loaded = data;
+				if (data !== null && token === requestCounter) loaded = data;
 			}
 		);
 	});
