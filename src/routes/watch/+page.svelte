@@ -17,6 +17,7 @@
 	import { fetchJson } from '../../lib/news/load';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
+	import { pageTitle } from '../../lib/page-title';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
@@ -64,6 +65,12 @@
 		ready === null ? [] : selectUpcoming(ready.upcomingFiles, ready.cutoff)
 	);
 </script>
+
+<svelte:head><title>{pageTitle('Watch')}</title></svelte:head>
+
+{#if cutoffState.cutoff !== null}
+	<h1 class="visually-hidden">Watch</h1>
+{/if}
 
 {#if cutoffState.cutoff === null}
 	<SetCutoffPrompt />

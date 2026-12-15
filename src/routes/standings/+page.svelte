@@ -19,6 +19,7 @@
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { pageTitle } from '../../lib/page-title';
 
 	interface Loaded {
 		cutoff: GameDate;
@@ -59,6 +60,12 @@
 			: standingsSections(ready.snapshot, query.view, query.conference)
 	);
 </script>
+
+<svelte:head><title>{pageTitle('Standings')}</title></svelte:head>
+
+{#if cutoffState.cutoff !== null}
+	<h1 class="visually-hidden">Standings</h1>
+{/if}
 
 {#snippet switches()}
 	<nav class="views" aria-label="Standings view">
