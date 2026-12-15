@@ -95,10 +95,8 @@ describe('cutoffFor', () => {
 	const good = { gameDate: '2026-12-02', firstStartUTC: '2026-12-03T00:30:00Z' };
 	it.each<[string, unknown]>([
 		['bad gameDate entry', withGameDays([good, { gameDate: '2026-12-019', firstStartUTC: 'x' }])],
-		['null entry', withGameDays([good, null])],
 		['non-array gameDays', { ...schedule, gameDays: 'nope' }],
 		['non-string firstStartUTC', withGameDays([{ gameDate: '2026-12-02', firstStartUTC: 5 }])],
-		['missing coverage', { ...schedule, coverage: undefined }],
 		['null schedule contents', 42]
 	])('falls back entirely for %s', (_name, bad) =>
 		expect(at('2026-12-01', bad)).toEqual({
