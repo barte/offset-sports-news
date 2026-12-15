@@ -1,8 +1,15 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import type * as Fs from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createFileReader, writeOutput } from './files';
+
+// rename passes through to the real one unless a test makes one call fail.
+vi.mock('node:fs/promises', async (importOriginal) => {
+	const actual = await importOriginal<typeof Fs>();
+	return { ...actual, rename: vi.fn(actual.rename) };
+});
 
 let root: string;
 
@@ -76,6 +83,20 @@ describe('writeOutput', () => {
 			['nhl/a.json/b.json', 'y']
 		]);
 		await expect(writeOutput(root, failing)).rejects.toThrow();
+		expect(await readFile(join(root, 'nhl/keep.json'), 'utf8')).toBe('kept');
+		expect(await readdir(root)).toEqual(['nhl']);
+	});
+
+	it('restores the old output when swapping in the new one fails', async () => {
+		await mkdir(join(root, 'nhl'));
+		await writeFile(join(root, 'nhl/keep.json'), 'kept');
+		const actual = await vi.importActual<typeof Fs>('node:fs/promises');
+		vi.mocked(rename)
+			.mockImplementationOnce(actual.rename)
+			.mockImplementationOnce(() => Promise.reject(new Error('swap failed')));
+		await expect(writeOutput(root, output([['nhl/schedule.json', 'S']]))).rejects.toThrow(
+			'swap failed'
+		);
 		expect(await readFile(join(root, 'nhl/keep.json'), 'utf8')).toBe('kept');
 		expect(await readdir(root)).toEqual(['nhl']);
 	});
