@@ -62,6 +62,34 @@ const watchFiles = {
 	'nhl/games/2026-12-12.json': gamesFile('2026-12-12', 12)
 };
 
+/** One valid standings row; parseStandingsSnapshot needs at least one. */
+const standingsRow = {
+	teamAbbrev: 'AAA',
+	teamName: 'Alpha Aces',
+	teamCommonName: 'Aces',
+	conference: 'W',
+	conferenceName: 'Western',
+	division: 'C',
+	divisionName: 'Central',
+	divisionRank: 1,
+	conferenceRank: 1,
+	wildCardRank: 0,
+	leagueRank: 1,
+	gamesPlayed: 30,
+	wins: 20,
+	losses: 5,
+	otLosses: 5,
+	points: 45,
+	pointPct: 0.75,
+	regulationWins: 17,
+	goalDiff: 22,
+	l10Wins: 7,
+	l10Losses: 2,
+	l10OtLosses: 1,
+	streakCode: 'W',
+	streakCount: 3
+};
+
 describe('loadWatchData', () => {
 	it('loads the next day, the upcoming days and the standings', async () => {
 		const { loadJson, paths } = fakeLoad(watchFiles);
@@ -74,6 +102,25 @@ describe('loadWatchData', () => {
 		expect(data?.standings).toBeNull();
 		expect(paths).toContain('nhl/standings/2026-12-10.json');
 		expect(paths).not.toContain('nhl/games/2026-12-09.json');
+	});
+
+	it('parses the standings for the cutoff day', async () => {
+		const { loadJson } = fakeLoad({
+			...watchFiles,
+			'nhl/standings/2026-12-10.json': { date: '2026-12-10', rows: [standingsRow] }
+		});
+		const data = await loadWatchData('nhl', CUTOFF, NEXT, loadJson, always);
+		expect(data?.standings?.date).toBe('2026-12-10');
+		expect(data?.standings?.rows.map((r) => r.teamAbbrev)).toEqual(['AAA']);
+	});
+
+	it('drops standings dated for another day', async () => {
+		const { loadJson } = fakeLoad({
+			...watchFiles,
+			'nhl/standings/2026-12-10.json': { date: '2026-12-11', rows: [standingsRow] }
+		});
+		const data = await loadWatchData('nhl', CUTOFF, NEXT, loadJson, always);
+		expect(data?.standings).toBeNull();
 	});
 
 	it('reports upcoming as unavailable without an index', async () => {
