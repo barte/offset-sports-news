@@ -1,15 +1,17 @@
 import type { GameDay } from '../src/lib/core/cutoff';
 import type { DateIndex, Game, GamesFile, ScheduleFile } from '../src/lib/core/data-files';
 import { DATA_WINDOW_DAYS, UPCOMING_DAYS } from '../src/lib/core/games';
-import { addDays, isGameDate, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
+import { addDays, todayInTimeZone, type GameDate } from '../src/lib/core/game-date';
 import { isRecord } from '../src/lib/core/is-record';
 import { isTeamAbbrev, logoPath, type LogoVariant } from '../src/lib/leagues/logos';
+import type { StandingsSnapshot } from '../src/lib/leagues/types';
 import {
 	parseDateIndex,
 	parseGamesFile,
 	parseStandingsSnapshot
 } from '../src/lib/leagues/validate';
 import type { LeagueAdapter } from './adapters/league';
+import { createFailureLimit } from './failure-limit';
 import { tryParse } from './helpers';
 import type { PipelineDeps } from './pipeline';
 import { parseInstant } from '../src/lib/core/instant';
@@ -89,6 +91,50 @@ async function writeSchedule(
 	return { written: true, gameDays: validGameDays(previous), games: null };
 }
 
+interface PreviousIndex {
+	/** False when there is no previous index file at all. */
+	exists: boolean;
+	/** Null when the file is missing or invalid. */
+	index: DateIndex | null;
+}
+
+async function readPreviousIndex(deps: LeagueDeps, prefix: string): Promise<PreviousIndex> {
+	const text = await deps.readPrevious(`${prefix}/index.json`);
+	return { exists: text !== null, index: text === null ? null : parseDateIndex(tryParse(text)) };
+}
+
+interface PreviousDay<T> {
+	text: string;
+	raw: unknown;
+	parsed: T;
+}
+
+/** Reads the previous day files listed in an index within from..to, in order; drops any that fail to parse. */
+async function readPreviousDays<T>(
+	deps: LeagueDeps,
+	prefix: string,
+	dates: readonly GameDate[],
+	from: GameDate,
+	to: GameDate,
+	parse: (raw: unknown, date: GameDate) => T | null,
+	onDrop: (date: GameDate) => void
+): Promise<Map<GameDate, PreviousDay<T>>> {
+	const days = new Map<GameDate, PreviousDay<T>>();
+	for (const date of dates) {
+		if (!inRange(date, from, to)) continue;
+		const text = await deps.readPrevious(`${prefix}/${date}.json`);
+		const raw = text === null ? undefined : tryParse(text);
+		const parsed = text === null ? null : parse(raw, date);
+		if (text === null || parsed === null) {
+			onDrop(date);
+			continue;
+		}
+		days.set(date, { text, raw, parsed });
+	}
+	return days;
+}
+
+/** Writes the games files and returns the games written (fresh, or reused from the previous run). */
 async function writeGames(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
@@ -97,7 +143,7 @@ async function writeGames(
 	from: GameDate,
 	to: GameDate,
 	now: Date
-): Promise<void> {
+): Promise<Game[]> {
 	const prefix = `${adapter.league.id}/games`;
 	if (games !== null) {
 		const byDate = groupByDate(games);
@@ -110,33 +156,27 @@ async function writeGames(
 			const index: DateIndex = { generatedAt: now.toISOString(), dates };
 			files.set(`${prefix}/index.json`, JSON.stringify(index));
 		}
-		return;
+		return dates.flatMap((date) => byDate.get(date)!);
 	}
-	const indexText = await deps.readPrevious(`${prefix}/index.json`);
-	if (indexText === null) return;
-	const index = parseDateIndex(tryParse(indexText));
+	const { exists, index } = await readPreviousIndex(deps, prefix);
+	if (!exists) return [];
 	if (index === null || !isFresh(index.generatedAt, now, MAX_REUSE_AGE_MS)) {
 		deps.log('games: previous games data is missing, invalid or older than 24 hours, omitting it');
-		return;
+		return [];
 	}
-	const kept: GameDate[] = [];
-	for (const date of index.dates) {
-		if (!inRange(date, from, to)) continue;
-		const text = await deps.readPrevious(`${prefix}/${date}.json`);
-		if (text === null || parseGamesFile(tryParse(text), date) === null) {
-			deps.log(`games: previous file for ${date} is missing or invalid, dropping it`);
-			continue;
-		}
-		files.set(`${prefix}/${date}.json`, text);
-		kept.push(date);
-	}
-	if (kept.length > 0) {
+	const kept = await readPreviousDays(deps, prefix, index.dates, from, to, parseGamesFile, (date) =>
+		deps.log(`games: previous file for ${date} is missing or invalid, dropping it`)
+	);
+	for (const [date, { text }] of kept) files.set(`${prefix}/${date}.json`, text);
+	if (kept.size > 0) {
 		// Keep the old generatedAt so reuse cannot extend the 24-hour window.
-		const reused: DateIndex = { generatedAt: index.generatedAt, dates: kept };
+		const reused: DateIndex = { generatedAt: index.generatedAt, dates: [...kept.keys()] };
 		files.set(`${prefix}/index.json`, JSON.stringify(reused));
 	}
+	return [...kept.values()].flatMap(({ parsed }) => parsed.games);
 }
 
+/** Writes the standings files and returns the newest snapshot written, or null when none was. */
 async function writeStandings(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
@@ -144,45 +184,44 @@ async function writeStandings(
 	gameDays: readonly GameDay[] | null,
 	today: GameDate,
 	now: Date
-): Promise<void> {
+): Promise<StandingsSnapshot | null> {
 	const prefix = `${adapter.league.id}/standings`;
 	const from = addDays(today, -DAYS_BACK);
-	const previousText = new Map<GameDate, { text: string; fetchedAt: Date | null }>();
-	const indexText = await deps.readPrevious(`${prefix}/index.json`);
-	const index = indexText === null ? null : parseDateIndex(tryParse(indexText));
-	if (index !== null) {
-		for (const date of index.dates) {
-			if (!inRange(date, from, today)) continue;
-			const text = await deps.readPrevious(`${prefix}/${date}.json`);
-			const raw = text === null ? undefined : tryParse(text);
-			if (text !== null && parseStandingsSnapshot(raw, date) !== null) {
-				const stamp = isRecord(raw) ? raw.fetchedAt : undefined;
-				const fetchedAt = typeof stamp === 'string' ? parseInstant(stamp) : null;
-				previousText.set(date, { text, fetchedAt });
-			} else deps.log(`standings: previous file for ${date} is missing or invalid, ignoring it`);
-		}
-	}
+	const { index } = await readPreviousIndex(deps, prefix);
+	const previousDays =
+		index === null
+			? new Map<GameDate, PreviousDay<StandingsSnapshot>>()
+			: await readPreviousDays(
+					deps,
+					prefix,
+					index.dates,
+					from,
+					today,
+					parseStandingsSnapshot,
+					(date) =>
+						deps.log(`standings: previous file for ${date} is missing or invalid, ignoring it`)
+				);
 	const kept: GameDate[] = [];
+	let newest: StandingsSnapshot | null = null;
 	let fetched = 0;
-	let failures = 0;
-	let gaveUp = false;
+	const limit = createFailureLimit(MAX_CONSECUTIVE_FAILURES, () =>
+		deps.log(
+			`standings: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
+		)
+	);
 	for (let date = from; date <= today; date = addDays(date, 1)) {
-		const previous = previousText.get(date);
-		if (previous !== undefined && isStandingsFinal(date, gameDays, previous.fetchedAt)) {
+		const previous = previousDays.get(date);
+		if (previous !== undefined && isStandingsFinal(date, gameDays, fetchedAtOf(previous.raw))) {
 			files.set(`${prefix}/${date}.json`, previous.text);
 			kept.push(date);
+			newest = previous.parsed;
 			continue;
 		}
-		const snapshot = gaveUp ? null : await adapter.fetchStandings(date);
-		if (!gaveUp) {
+		let snapshot: StandingsSnapshot | null = null;
+		if (!limit.stopped) {
+			snapshot = await adapter.fetchStandings(date);
 			fetched++;
-			failures = snapshot === null ? failures + 1 : 0;
-			if (failures >= MAX_CONSECUTIVE_FAILURES) {
-				gaveUp = true;
-				deps.log(
-					`standings: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
-				);
-			}
+			limit.record(snapshot !== null);
 		}
 		if (snapshot !== null) {
 			// fetchedAt lets a later run tell whether this was taken after the day's games ended.
@@ -191,10 +230,12 @@ async function writeStandings(
 				JSON.stringify({ ...snapshot, fetchedAt: now.toISOString() })
 			);
 			kept.push(date);
+			newest = snapshot;
 		} else if (previous !== undefined) {
 			// Keep the original fetchedAt: a failed re-fetch must not make an old snapshot look final.
 			files.set(`${prefix}/${date}.json`, previous.text);
 			kept.push(date);
+			newest = previous.parsed;
 		}
 	}
 	deps.log(`standings: fetched ${fetched} dates, kept ${kept.length}`);
@@ -202,36 +243,25 @@ async function writeStandings(
 		const out: DateIndex = { generatedAt: now.toISOString(), dates: kept };
 		files.set(`${prefix}/index.json`, JSON.stringify(out));
 	}
+	return newest;
+}
+
+/** The fetchedAt a previous standings file was stamped with, or null when it has none. */
+function fetchedAtOf(raw: unknown): Date | null {
+	const stamp = isRecord(raw) ? raw.fetchedAt : undefined;
+	return typeof stamp === 'string' ? parseInstant(stamp) : null;
 }
 
 const LOGO_VARIANTS: readonly LogoVariant[] = ['light', 'dark'];
 
-/** Valid, deduplicated, sorted abbreviations from the newest standings file and all games files. */
-function collectAbbrevs(prefix: string, files: ReadonlyMap<string, string>): string[] {
+/** Valid, deduplicated, sorted abbreviations from this run's games and newest standings. */
+function collectAbbrevs(games: readonly Game[], newest: StandingsSnapshot | null): string[] {
 	const found = new Set<string>();
-	const standingsRe = new RegExp(`^${prefix}/standings/(\\d{4}-\\d{2}-\\d{2})\\.json$`);
-	const gamesRe = new RegExp(`^${prefix}/games/(\\d{4}-\\d{2}-\\d{2})\\.json$`);
-	let newest: GameDate | null = null;
-	for (const [path, text] of files) {
-		const standingsDate = standingsRe.exec(path)?.[1];
-		if (isGameDate(standingsDate) && (newest === null || standingsDate > newest))
-			newest = standingsDate;
-		const gamesDate = gamesRe.exec(path)?.[1];
-		if (isGameDate(gamesDate)) {
-			const parsed = parseGamesFile(tryParse(text), gamesDate);
-			for (const game of parsed?.games ?? []) {
-				found.add(game.away.abbrev);
-				found.add(game.home.abbrev);
-			}
-		}
+	for (const game of games) {
+		found.add(game.away.abbrev);
+		found.add(game.home.abbrev);
 	}
-	if (newest !== null) {
-		const parsed = parseStandingsSnapshot(
-			tryParse(files.get(`${prefix}/standings/${newest}.json`)!),
-			newest
-		);
-		for (const row of parsed?.rows ?? []) found.add(row.teamAbbrev);
-	}
+	for (const row of newest?.rows ?? []) found.add(row.teamAbbrev);
 	return [...found].filter(isTeamAbbrev).sort();
 }
 
@@ -240,11 +270,12 @@ async function writeLogos(
 	adapter: LeagueAdapter,
 	deps: LeagueDeps,
 	files: Map<string, string>,
+	teams: readonly string[],
 	now: Date
 ): Promise<void> {
 	const leagueId = adapter.league.id;
 	const indexPath = `${leagueId}/logos/index.json`;
-	let abbrevs = collectAbbrevs(leagueId, files);
+	let abbrevs = [...teams];
 	if (abbrevs.length === 0) {
 		// No games or standings this run: keep the teams the previous run had logos for.
 		const previousIndex = await deps.readPrevious(indexPath);
@@ -255,7 +286,12 @@ async function writeLogos(
 	let reused = 0;
 	let fetched = 0;
 	let missing = 0;
-	let failures = 0;
+	// After repeated failures the logo host is likely down: stop fetching, keep reusing.
+	const limit = createFailureLimit(MAX_CONSECUTIVE_FAILURES, () =>
+		deps.log(
+			`logos: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
+		)
+	);
 	const written = new Set<string>();
 	for (const abbrev of abbrevs) {
 		for (const variant of LOGO_VARIANTS) {
@@ -268,8 +304,7 @@ async function writeLogos(
 				reused++;
 				continue;
 			}
-			// After repeated failures the logo host is likely down: stop fetching, keep reusing.
-			if (failures >= MAX_CONSECUTIVE_FAILURES) {
+			if (limit.stopped) {
 				missing++;
 				continue;
 			}
@@ -277,17 +312,12 @@ async function writeLogos(
 			if (logo === null) {
 				deps.log(`logos: ${abbrev} ${variant} unavailable, skipping`);
 				missing++;
-				failures++;
-				if (failures === MAX_CONSECUTIVE_FAILURES)
-					deps.log(
-						`logos: ${MAX_CONSECUTIVE_FAILURES} consecutive fetch failures, skipping remaining fetches this run`
-					);
 			} else {
 				files.set(path, cropLogo(logo));
 				written.add(abbrev);
 				fetched++;
-				failures = 0;
 			}
+			limit.record(logo !== null);
 		}
 	}
 	deps.log(`logos: reused ${reused}, fetched ${fetched}, missing ${missing}`);
@@ -312,8 +342,8 @@ export async function buildLeagueFiles(
 	const to = addDays(today, DAYS_AHEAD);
 	const { written, gameDays, games } = await writeSchedule(adapter, deps, files, from, to, now);
 	// Games are only served alongside a schedule: without schedule.json the cutoff falls back and no results show.
-	if (written) await writeGames(adapter, deps, files, games, from, to, now);
-	await writeStandings(adapter, deps, files, gameDays, today, now);
-	await writeLogos(adapter, deps, files, now);
+	const writtenGames = written ? await writeGames(adapter, deps, files, games, from, to, now) : [];
+	const newest = await writeStandings(adapter, deps, files, gameDays, today, now);
+	await writeLogos(adapter, deps, files, collectAbbrevs(writtenGames, newest), now);
 	return files;
 }

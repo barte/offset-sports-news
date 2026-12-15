@@ -191,6 +191,24 @@ describe('buildLeagueFiles', () => {
 		expect(index).toEqual({ generatedAt, dates: ['2026-12-01'] });
 	});
 
+	it('writes reused games and standings files back exactly as read', async () => {
+		const generatedAt = '2026-12-02T12:00:00.000Z';
+		const gamesDay: GamesFile = { gameDate: D('2026-12-01'), games: [game(1, '2026-12-01')] };
+		const standingsDay = { ...snapshot('2026-11-10'), fetchedAt: '2026-12-03T09:00:00.000Z' };
+		const prev: Record<string, string> = {
+			'nhl/schedule.json': scheduleText(generatedAt),
+			'nhl/games/index.json': JSON.stringify({ generatedAt, dates: ['2026-12-01'] }),
+			'nhl/games/2026-12-01.json': JSON.stringify(gamesDay, null, 2),
+			'nhl/standings/index.json': JSON.stringify({ generatedAt, dates: ['2026-11-10'] }),
+			'nhl/standings/2026-11-10.json': JSON.stringify(standingsDay, null, '\t')
+		};
+		const adapter = fakeAdapter({ schedule: null });
+		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		expect(adapter.standingsCalls).not.toContain('2026-11-10');
+		expect(files.get('nhl/games/2026-12-01.json')).toBe(prev['nhl/games/2026-12-01.json']);
+		expect(files.get('nhl/standings/2026-11-10.json')).toBe(prev['nhl/standings/2026-11-10.json']);
+	});
+
 	it('drops a previous schedule and games older than 24 hours when the schedule fails', async () => {
 		const generatedAt = new Date(NOW.getTime() - MAX_REUSE_AGE_MS).toISOString();
 		const prev = { 'nhl/schedule.json': scheduleText(generatedAt), ...gamesPrevious(generatedAt) };
