@@ -9,7 +9,7 @@
 </script>
 
 {#if groups.length === 0}
-	<p>No news before your game day yet.</p>
+	<p>No news up to your game day yet.</p>
 {:else}
 	{#each groups as group (group.gameDate)}
 		<section class="group">
