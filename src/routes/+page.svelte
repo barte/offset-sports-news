@@ -6,17 +6,15 @@
 	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
 	import NewsPager from '../lib/components/NewsPager.svelte';
-	import OldCutoffNotice from '../lib/components/OldCutoffNotice.svelte';
+	import CutoffGate from '../lib/components/CutoffGate.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
 	import type { GameDate } from '../lib/core/game-date';
-	import { isOlderThanWindow } from '../lib/core/games';
-	import { validGameDays } from '../lib/core/schedule-cutoff';
 	import { nhl } from '../lib/leagues/nhl';
 	import { formatGameDate, cutoffWindowText } from '../lib/format';
-	import { dataUrl } from '../lib/news/data-url';
+	import { dataUrl } from '../lib/data/data-url';
 	import { groupByGameDay } from '../lib/news/group';
-	import { fetchJson } from '../lib/news/load';
+	import { fetchJson } from '../lib/data/fetch-json';
 	import {
 		NEWS_PAGE_SIZE,
 		pageOfGroups,
@@ -31,6 +29,7 @@
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
 	import { getCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../lib/settings/settings-state.svelte';
+	import { createLatestRequest } from '../lib/latest-request';
 	import { pageTitle } from '../lib/page-title';
 
 	const settings = getSettingsContext();
@@ -38,11 +37,8 @@
 
 	let loaded = $state<Article[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 
-	const tooOld = $derived(
-		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
-	);
 	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
 	const windowText = $derived(
 		cutoffState.cutoff === null || cutoffState.result === null
@@ -63,9 +59,7 @@
 				)
 	);
 
-	const groups = $derived(
-		groupByGameDay(visible, validGameDays(cutoffState.schedule), nhl.timeZone)
-	);
+	const groups = $derived(groupByGameDay(visible, cutoffState.gameDays, nhl.timeZone));
 
 	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
 	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
@@ -104,25 +98,23 @@
 
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
-		if (instantMs === null || tooOld || !cutoffState.scheduleDone) return;
-		const token = ++requestCounter;
+		if (instantMs === null || cutoffState.tooOld || !cutoffState.scheduleDone) return;
+		const isCurrent = latest.begin();
 		status = 'loading';
-		void loadNews(token, new Date(instantMs));
+		void loadNews(isCurrent, new Date(instantMs));
 	});
 
-	async function loadNews(token: number, instant: Date): Promise<void> {
-		const index = parseNewsIndex(await fetchJson<unknown>(dataUrl('nhl/news/index.json')));
-		if (token !== requestCounter) return;
+	async function loadNews(isCurrent: () => boolean, instant: Date): Promise<void> {
+		const index = parseNewsIndex(await fetchJson(dataUrl('nhl/news/index.json')));
+		if (!isCurrent()) return;
 		if (index === null) {
 			loaded = [];
 			status = 'unavailable';
 			return;
 		}
 		const days = daysToLoad(index, instant, NEWS_DAYS_TO_LOAD);
-		const files = await Promise.all(
-			days.map((day) => fetchJson<unknown>(dataUrl(`nhl/news/${day}.json`)))
-		);
-		if (token !== requestCounter) return;
+		const files = await Promise.all(days.map((day) => fetchJson(dataUrl(`nhl/news/${day}.json`))));
+		if (!isCurrent()) return;
 		loaded = files.flatMap((file) => (Array.isArray(file) ? file.filter(isArticle) : []));
 		status = 'ready';
 	}
@@ -130,23 +122,20 @@
 
 <svelte:head><title>{pageTitle('News')}</title></svelte:head>
 
-{#if cutoffState.cutoff !== null}
-	<h1 class="visually-hidden">News</h1>
-{/if}
-
-{#if cutoffState.cutoff === null}
-	<NewsHero panel><SetCutoffPrompt /></NewsHero>
-{:else}
-	<NewsHero>
-		<div class="through">
-			<div class="label">Watched through</div>
-			<div class="date">{formatGameDate(cutoffState.cutoff)}</div>
-		</div>
-		<StepButton />
-	</NewsHero>
-	{#if tooOld}
-		<OldCutoffNotice />
-	{:else if !cutoffState.scheduleDone || status === 'loading'}
+<CutoffGate heading="News">
+	{#snippet prompt()}
+		<NewsHero panel><SetCutoffPrompt /></NewsHero>
+	{/snippet}
+	{#snippet header(cutoff: GameDate)}
+		<NewsHero>
+			<div class="through">
+				<div class="label">Watched through</div>
+				<div class="date">{formatGameDate(cutoff)}</div>
+			</div>
+			<StepButton />
+		</NewsHero>
+	{/snippet}
+	{#if !cutoffState.scheduleDone || status === 'loading'}
 		<p>Loading news…</p>
 	{:else if status === 'unavailable'}
 		<p>News data isn't available right now.</p>
@@ -155,7 +144,7 @@
 		<NewsList groups={paged.groups} page={paged.page} />
 		<NewsPager page={paged.page} pageCount={paged.pageCount} />
 	{/if}
-{/if}
+</CutoffGate>
 
 <style>
 	.label {

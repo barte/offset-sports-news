@@ -2,14 +2,8 @@
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import ResultsList from '../../lib/components/ResultsList.svelte';
-	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
-	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
-	import {
-		isOlderThanWindow,
-		pickResultsDate,
-		resultsDates,
-		selectResults
-	} from '../../lib/core/games';
+	import CutoffGate from '../../lib/components/CutoffGate.svelte';
+	import { pickResultsDate, resultsDates, selectResults } from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import { nhl } from '../../lib/leagues/nhl';
 	import {
@@ -18,31 +12,27 @@
 		type LoadJson,
 		type ResultsData
 	} from '../../lib/leagues/page-data';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
 	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
 	const requested = $derived(page.url.searchParams.get('date'));
-	const tooOld = $derived(
-		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
-	);
 
 	let loaded = $state<ResultsData | null>(null);
-	let requestCounter = 0;
-	const loadJson: LoadJson = (path) => fetchJson<unknown>(dataUrl(path));
+	const latest = createLatestRequest();
+	const loadJson: LoadJson = (path) => fetchJson(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
 		const wanted = requested;
-		if (cutoff === null || tooOld) return;
-		const token = ++requestCounter;
-		void loadResultsData(nhl.id, cutoff, wanted, loadJson, () => token === requestCounter).then(
-			(data) => {
-				if (data !== null && token === requestCounter) loaded = data;
-			}
-		);
+		if (cutoff === null || cutoffState.tooOld) return;
+		const isCurrent = latest.begin();
+		void loadResultsData(nhl.id, cutoff, wanted, loadJson, isCurrent).then((data) => {
+			if (data !== null && isCurrent()) loaded = data;
+		});
 	});
 
 	// Nothing selection-derived is shown until the data matches the current cutoff and query.
@@ -67,34 +57,28 @@
 
 <svelte:head><title>{pageTitle('Results')}</title></svelte:head>
 
-{#if cutoffState.cutoff !== null}
-	<h1 class="visually-hidden">Results</h1>
-{/if}
-
-{#if cutoffState.cutoff === null}
-	<SetCutoffPrompt />
-{:else if tooOld}
-	<OldCutoffNotice />
-{:else if ready === null}
-	<p>Loading results…</p>
-{:else if ready.index === null}
-	<p>Results aren't available right now.</p>
-{:else if dates.length === 0}
-	<p>No results up to your game day yet.</p>
-{:else}
-	{#if chosen !== null}
-		<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
-	{/if}
-	{#if results === null}
+<CutoffGate heading="Results">
+	{#if ready === null}
+		<p>Loading results…</p>
+	{:else if ready.index === null}
 		<p>Results aren't available right now.</p>
+	{:else if dates.length === 0}
+		<p>No results up to your game day yet.</p>
 	{:else}
-		<ResultsList leagueId={nhl.id} games={results} />
+		{#if chosen !== null}
+			<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
+		{/if}
+		{#if results === null}
+			<p>Results aren't available right now.</p>
+		{:else}
+			<ResultsList leagueId={nhl.id} games={results} />
+		{/if}
+		<nav class="days">
+			{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
+			{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
+		</nav>
 	{/if}
-	<nav class="days">
-		{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
-		{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
-	</nav>
-{/if}
+</CutoffGate>
 
 <style>
 	.card-head {

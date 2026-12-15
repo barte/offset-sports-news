@@ -157,7 +157,11 @@ function allDates(from: string, to: string): string[] {
 
 describe('buildLeagueFiles', () => {
 	it('writes one games file per game date with games plus an index', async () => {
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(
+			fakeAdapter({ schedule: GOOD_SCHEDULE }),
+			fakeDeps(),
+			NOW
+		);
 		expect(files.has('nhl/schedule.json')).toBe(true);
 		const day1 = JSON.parse(files.get('nhl/games/2026-12-01.json')!) as GamesFile;
 		expect(day1.games.map((g) => g.id)).toEqual([1, 2]);
@@ -169,7 +173,7 @@ describe('buildLeagueFiles', () => {
 	});
 
 	it('writes no games index when there are no games', async () => {
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({ schedule: { gameDays: GAME_DAYS, games: [] } }),
 			fakeDeps(),
 			NOW
@@ -184,18 +188,57 @@ describe('buildLeagueFiles', () => {
 			'nhl/schedule.json': prevSchedule,
 			...gamesPrevious(generatedAt)
 		};
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: null }), fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(fakeAdapter({ schedule: null }), fakeDeps(prev), NOW);
 		expect(files.get('nhl/schedule.json')).toBe(prevSchedule);
 		expect(files.get('nhl/games/2026-12-01.json')).toBe(prev['nhl/games/2026-12-01.json']);
 		const index = JSON.parse(files.get('nhl/games/index.json')!) as DateIndex;
 		expect(index).toEqual({ generatedAt, dates: ['2026-12-01'] });
 	});
 
+	it('writes reused games and standings files back exactly as read', async () => {
+		const generatedAt = '2026-12-02T12:00:00.000Z';
+		const gamesDay: GamesFile = { gameDate: D('2026-12-01'), games: [game(1, '2026-12-01')] };
+		const standingsDay = { ...snapshot('2026-11-10'), fetchedAt: '2026-12-03T09:00:00.000Z' };
+		const prev: Record<string, string> = {
+			'nhl/schedule.json': scheduleText(generatedAt),
+			'nhl/games/index.json': JSON.stringify({ generatedAt, dates: ['2026-12-01'] }),
+			'nhl/games/2026-12-01.json': JSON.stringify(gamesDay, null, 2),
+			'nhl/standings/index.json': JSON.stringify({ generatedAt, dates: ['2026-11-10'] }),
+			'nhl/standings/2026-11-10.json': JSON.stringify(standingsDay, null, '\t')
+		};
+		const adapter = fakeAdapter({ schedule: null });
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		expect(adapter.standingsCalls).not.toContain('2026-11-10');
+		expect(files.get('nhl/games/2026-12-01.json')).toBe(prev['nhl/games/2026-12-01.json']);
+		expect(files.get('nhl/standings/2026-11-10.json')).toBe(prev['nhl/standings/2026-11-10.json']);
+	});
+
+	it('reports a reused schedule as not fetched', async () => {
+		const prev = { 'nhl/schedule.json': scheduleText('2026-12-02T12:00:00.000Z') };
+		const out = await buildLeagueFiles(fakeAdapter({ schedule: null }), fakeDeps(prev), NOW);
+		expect(out.files.has('nhl/schedule.json')).toBe(true);
+		expect(out.scheduleFetched).toBe(false);
+	});
+
+	it('reports a fetched schedule as fetched', async () => {
+		const out = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		expect(out.scheduleFetched).toBe(true);
+	});
+
+	it('counts successful standings fetches', async () => {
+		const ok = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		expect(ok.standingsFetched).toBe(31);
+		const failing = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
+		const none = await buildLeagueFiles(failing, fakeDeps(), NOW);
+		expect(failing.standingsCalls).toHaveLength(3);
+		expect(none.standingsFetched).toBe(0);
+	});
+
 	it('drops a previous schedule and games older than 24 hours when the schedule fails', async () => {
 		const generatedAt = new Date(NOW.getTime() - MAX_REUSE_AGE_MS).toISOString();
 		const prev = { 'nhl/schedule.json': scheduleText(generatedAt), ...gamesPrevious(generatedAt) };
 		const deps = fakeDeps(prev);
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
+		const { files } = await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
 		expect(files.has('nhl/schedule.json')).toBe(false);
 		expect(files.has('nhl/games/index.json')).toBe(false);
 		expect(files.has('nhl/games/2026-12-01.json')).toBe(false);
@@ -211,14 +254,14 @@ describe('buildLeagueFiles', () => {
 			...gamesPrevious(generatedAt),
 			'nhl/games/2026-12-01.json': '{"gameDate":"2026-12-01","games":[{"id":"x"}]}'
 		};
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: null }), fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(fakeAdapter({ schedule: null }), fakeDeps(prev), NOW);
 		expect(files.has('nhl/games/2026-12-01.json')).toBe(false);
 		expect(files.has('nhl/games/index.json')).toBe(false);
 	});
 
 	it('omits a previous schedule with unparseable JSON and logs why', async () => {
 		const deps = fakeDeps({ 'nhl/schedule.json': 'garbage' });
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
+		const { files } = await buildLeagueFiles(fakeAdapter({ schedule: null }), deps, NOW);
 		expect(files.has('nhl/schedule.json')).toBe(false);
 		expect(deps.logged).toContain('schedule: previous schedule.json is invalid, omitting it');
 	});
@@ -243,14 +286,14 @@ describe('buildLeagueFiles', () => {
 			'nhl/schedule.json': noCoverage,
 			...standingsPrevious(allDates('2026-11-03', '2026-12-03'))
 		};
-		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
 		expect(files.get('nhl/schedule.json')).toBe(noCoverage);
 		expect(adapter.standingsCalls).toHaveLength(31);
 	});
 
 	it('fetches all 31 standings dates on a first run', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
-		const files = await buildLeagueFiles(adapter, fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(), NOW);
 		expect(adapter.standingsCalls).toHaveLength(31);
 		expect(adapter.standingsCalls[0]).toBe('2026-11-03');
 		expect(adapter.standingsCalls[30]).toBe('2026-12-03');
@@ -262,7 +305,7 @@ describe('buildLeagueFiles', () => {
 	it('re-fetches only non-final dates when previous snapshots exist', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
 		const prev = standingsPrevious(allDates('2026-11-03', '2026-12-03'));
-		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
 		expect(adapter.standingsCalls).toEqual(['2026-12-02', '2026-12-03']);
 		const index = JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex;
 		expect(index.dates).toHaveLength(31);
@@ -297,7 +340,7 @@ describe('buildLeagueFiles', () => {
 			'2026-12-04',
 			...allDates('2026-11-03', '2026-12-03')
 		]);
-		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
 		const index = JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex;
 		expect(index.dates).toHaveLength(31);
 		expect(files.has('nhl/standings/2026-11-02.json')).toBe(false);
@@ -318,7 +361,7 @@ describe('buildLeagueFiles', () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
 		const prev = standingsPrevious(['2026-11-10', '2026-12-02']);
 		const deps = fakeDeps(prev);
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(adapter.standingsCalls).toEqual(['2026-11-03', '2026-11-04', '2026-11-05']);
 		expect(files.get('nhl/standings/2026-11-10.json')).toBe(prev['nhl/standings/2026-11-10.json']);
 		expect(files.get('nhl/standings/2026-12-02.json')).toBe(prev['nhl/standings/2026-12-02.json']);
@@ -332,7 +375,7 @@ describe('buildLeagueFiles', () => {
 	it('keeps the previous snapshot when a re-fetch fails', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
 		const prev = standingsPrevious(['2026-12-02']);
-		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
 		expect(files.get('nhl/standings/2026-12-02.json')).toBe(prev['nhl/standings/2026-12-02.json']);
 		const index = JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex;
 		expect(index.dates).toEqual(['2026-12-02']);
@@ -343,14 +386,14 @@ describe('buildLeagueFiles', () => {
 			schedule: GOOD_SCHEDULE,
 			standings: (d) => (d === '2026-12-03' ? null : snapshot(d))
 		});
-		const files = await buildLeagueFiles(some, fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(some, fakeDeps(), NOW);
 		expect(files.has('nhl/standings/2026-12-03.json')).toBe(false);
 		expect((JSON.parse(files.get('nhl/standings/index.json')!) as DateIndex).dates).toHaveLength(
 			30
 		);
 
 		const none = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
-		const empty = await buildLeagueFiles(none, fakeDeps(), NOW);
+		const { files: empty } = await buildLeagueFiles(none, fakeDeps(), NOW);
 		expect(empty.has('nhl/standings/index.json')).toBe(false);
 	});
 
@@ -359,7 +402,7 @@ describe('buildLeagueFiles', () => {
 		const prev = standingsPrevious(['2026-11-10']);
 		prev['nhl/standings/2026-11-10.json'] = JSON.stringify(snapshot('2026-11-11'));
 		const deps = fakeDeps(prev);
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(files.has('nhl/standings/2026-11-10.json')).toBe(false);
 		expect(files.has('nhl/standings/index.json')).toBe(false);
 		expect(deps.logged.some((m) => m.includes('2026-11-10'))).toBe(true);
@@ -373,7 +416,11 @@ describe('buildLeagueFiles', () => {
 		).rejects.toThrow('network down');
 	});
 	it('stamps fetchedAt = now into each written standings file', async () => {
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(
+			fakeAdapter({ schedule: GOOD_SCHEDULE }),
+			fakeDeps(),
+			NOW
+		);
 		const file = JSON.parse(files.get('nhl/standings/2026-12-02.json')!) as Record<string, unknown>;
 		expect(file.fetchedAt).toBe(NOW.toISOString());
 		expect(file.date).toBe('2026-12-02');
@@ -406,7 +453,7 @@ describe('buildLeagueFiles', () => {
 	it('keeps the original fetchedAt on a fallback snapshot', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, standings: () => null });
 		const prev = standingsPrevious(['2026-12-02'], '2026-12-02T20:00:00.000Z');
-		const files = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(prev), NOW);
 		const file = JSON.parse(files.get('nhl/standings/2026-12-02.json')!) as Record<string, unknown>;
 		expect(file.fetchedAt).toBe('2026-12-02T20:00:00.000Z');
 	});
@@ -426,7 +473,7 @@ describe('buildLeagueFiles', () => {
 
 	it('reuses fresh previous games when the schedule is fetched but games are null', async () => {
 		const generatedAt = '2026-12-02T12:00:00.000Z';
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({ schedule: { gameDays: GAME_DAYS, games: null } }),
 			fakeDeps(gamesPrevious(generatedAt)),
 			NOW
@@ -436,7 +483,7 @@ describe('buildLeagueFiles', () => {
 	});
 
 	it('omits games when the schedule is omitted, even if the games index is fresh', async () => {
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({ schedule: null }),
 			fakeDeps(gamesPrevious('2026-12-03T09:00:00.000Z')),
 			NOW
@@ -458,7 +505,11 @@ describe('buildLeagueFiles logos', () => {
 		JSON.stringify({ generatedAt: '2026-12-13T12:00:00.000Z', abbrevs });
 
 	it('writes a logo index listing the teams it wrote logos for', async () => {
-		const files = await buildLeagueFiles(fakeAdapter({ schedule: GOOD_SCHEDULE }), fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(
+			fakeAdapter({ schedule: GOOD_SCHEDULE }),
+			fakeDeps(),
+			NOW
+		);
 		expect(JSON.parse(files.get('nhl/logos/index.json')!)).toEqual({
 			generatedAt: NOW.toISOString(),
 			abbrevs: ['AAA', 'BBB']
@@ -472,7 +523,7 @@ describe('buildLeagueFiles logos', () => {
 			'nhl/logos/AAA-light.svg': PREV,
 			'nhl/logos/AAA-dark.svg': PREV
 		});
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(logoKeys(files)).toEqual(['nhl/logos/AAA-dark.svg', 'nhl/logos/AAA-light.svg']);
 		expect(JSON.parse(files.get('nhl/logos/index.json')!)).toEqual({
 			generatedAt: NOW.toISOString(),
@@ -484,7 +535,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('fetches a listed logo whose previous copy is missing when a run finds no teams', async () => {
 		const adapter = noTeams();
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({ 'nhl/logos/index.json': logoIndex(['AAA']), 'nhl/logos/AAA-light.svg': PREV }),
 			NOW
@@ -496,7 +547,7 @@ describe('buildLeagueFiles logos', () => {
 	it('writes no logos and no index when a run finds no teams and has no previous index', async () => {
 		const adapter = noTeams();
 		const deps = fakeDeps();
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(allLogoKeys(files)).toEqual([]);
 		expect(adapter.logoCalls).toEqual([]);
 		expect(deps.logged).toContain('logos: reused 0, fetched 0, missing 0');
@@ -505,7 +556,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('fetches a listed logo whose previous copy is invalid when a run finds no teams', async () => {
 		const adapter = noTeams();
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({
 				'nhl/logos/index.json': logoIndex(['AAA']),
@@ -520,7 +571,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('ignores an invalid previous logo index', async () => {
 		const adapter = noTeams();
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({ 'nhl/logos/index.json': logoIndex(['../x']) }),
 			NOW
@@ -530,7 +581,7 @@ describe('buildLeagueFiles logos', () => {
 	});
 
 	it('writes no index when no logo could be written', async () => {
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({ schedule: GOOD_SCHEDULE, logo: () => null }),
 			fakeDeps(),
 			NOW
@@ -539,7 +590,7 @@ describe('buildLeagueFiles logos', () => {
 	});
 
 	it('writes light and dark logos for every team in the newest standings and the games', async () => {
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({
 				schedule: GOOD_SCHEDULE,
 				standings: (date) => ({
@@ -561,7 +612,7 @@ describe('buildLeagueFiles logos', () => {
 			`<svg xmlns="http://www.w3.org/2000/svg" viewBox="${viewBox}"><path d="M100 100h200v100h-200z"/></svg>`;
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE, logo: () => wide('0 0 960 640') });
 		const deps = fakeDeps({ 'nhl/logos/AAA-light.svg': wide('0 0 960 640') });
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(files.get('nhl/logos/AAA-light.svg')).toBe(wide('94 94 212 112'));
 		expect(files.get('nhl/logos/AAA-dark.svg')).toBe(wide('94 94 212 112'));
 	});
@@ -570,7 +621,7 @@ describe('buildLeagueFiles logos', () => {
 		const prev = '<svg viewBox="0 0 1 1"></svg>';
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
 		const deps = fakeDeps({ 'nhl/logos/AAA-light.svg': prev });
-		const files = await buildLeagueFiles(adapter, deps, NOW);
+		const { files } = await buildLeagueFiles(adapter, deps, NOW);
 		expect(files.get('nhl/logos/AAA-light.svg')).toBe(prev);
 		expect(adapter.logoCalls).not.toContain('AAA-light');
 		expect(adapter.logoCalls).toContain('AAA-dark');
@@ -579,7 +630,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('fetches when the previous logo is missing or invalid', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({ 'nhl/logos/AAA-light.svg': '<html>404</html>' }),
 			NOW
@@ -590,7 +641,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('fetches when the previous logo has an attribute outside the allowlist', async () => {
 		const adapter = fakeAdapter({ schedule: GOOD_SCHEDULE });
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({ 'nhl/logos/AAA-light.svg': SVG.replace('<path ', '<path id="x" ') }),
 			NOW
@@ -601,7 +652,7 @@ describe('buildLeagueFiles logos', () => {
 
 	it('skips a logo that cannot be fetched, logs it, and still writes everything else', async () => {
 		const deps = fakeDeps();
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			fakeAdapter({
 				schedule: GOOD_SCHEDULE,
 				logo: (abbrev, variant) => (abbrev === 'BBB' && variant === 'dark' ? null : SVG)
@@ -636,7 +687,7 @@ describe('buildLeagueFiles logos', () => {
 	it('keeps reusing valid previous logos after it stops fetching', async () => {
 		const adapter = threeTeams(() => null);
 		const prev = '<svg viewBox="0 0 1 1"></svg>';
-		const files = await buildLeagueFiles(
+		const { files } = await buildLeagueFiles(
 			adapter,
 			fakeDeps({ 'nhl/logos/CCC-light.svg': prev, 'nhl/logos/CCC-dark.svg': prev }),
 			NOW
@@ -660,7 +711,7 @@ describe('buildLeagueFiles logos', () => {
 			schedule: GOOD_SCHEDULE,
 			standings: (date) => ({ date: D(date), rows: [ROW, { ...ROW, teamAbbrev: '../x' }] })
 		});
-		const files = await buildLeagueFiles(adapter, fakeDeps(), NOW);
+		const { files } = await buildLeagueFiles(adapter, fakeDeps(), NOW);
 		expect(adapter.logoCalls.some((c) => c.includes('..'))).toBe(false);
 		expect(logoKeys(files)).toHaveLength(4);
 	});

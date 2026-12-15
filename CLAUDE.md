@@ -136,4 +136,5 @@ BASE_PATH=/offset-sports-news npm run preview # preview that build (without BASE
 npm run pipeline              # fetch data into static/data/
 npm start                     # pipeline, then the dev server (starts even if the fetch fails)
 npm run pipeline -- --previous=<dir-or-url> --out=<dir>   # read previous state from, write to
+npm run pipeline -- --always-publish   # republish previous data even when nothing new was fetched (deploys on push and manual runs)
 ```

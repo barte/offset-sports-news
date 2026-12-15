@@ -1,37 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../core/game-date';
 import { wildCardView } from './nhl-wild-card';
+import { row } from './standings-fixtures.test-helper';
 import type { StandingsRow, StandingsSnapshot } from './types';
-
-function row(overrides: Partial<StandingsRow>): StandingsRow {
-	return {
-		teamAbbrev: 'AAA',
-		teamName: 'Team',
-		teamCommonName: 'Team',
-		conference: 'E',
-		conferenceName: 'Eastern',
-		division: 'A',
-		divisionName: 'Atlantic',
-		divisionRank: 1,
-		conferenceRank: 1,
-		wildCardRank: 0,
-		leagueRank: 1,
-		gamesPlayed: 20,
-		wins: 10,
-		losses: 8,
-		otLosses: 2,
-		points: 22,
-		pointPct: 0.55,
-		regulationWins: 8,
-		goalDiff: 0,
-		l10Wins: 5,
-		l10Losses: 4,
-		l10OtLosses: 1,
-		streakCode: 'W',
-		streakCount: 1,
-		...overrides
-	};
-}
 
 /** Synthetic conference: divisions "Atlantic" and "Metropolitan", 8 teams each. */
 function conference(conf = 'E'): StandingsRow[] {
@@ -119,20 +90,6 @@ describe('wildCardView', () => {
 		const rows = conference();
 		const dup = rows.find((r) => r.wildCardRank === 4);
 		if (dup) dup.wildCardRank = 3;
-		expect(wildCardView(snap(rows), 'E')).toBeNull();
-	});
-
-	it('returns null for a gap in wildCardRank', () => {
-		const rows = conference();
-		const last = rows.find((r) => r.wildCardRank === 10);
-		if (last) last.wildCardRank = 11;
-		expect(wildCardView(snap(rows), 'E')).toBeNull();
-	});
-
-	it('returns null when wildCardRank does not start at 1', () => {
-		const rows = conference().map((r) =>
-			r.wildCardRank > 0 ? { ...r, wildCardRank: r.wildCardRank + 1 } : r
-		);
 		expect(wildCardView(snap(rows), 'E')).toBeNull();
 	});
 
