@@ -1,6 +1,6 @@
-import type { GamesFile } from '../core/data-files';
+import type { DateIndex, GamesFile } from '../core/data-files';
 import type { GameDate } from '../core/game-date';
-import { upcomingDates, watchFileDates } from '../core/games';
+import { pickResultsDate, resultsDates, upcomingDates, watchFileDates } from '../core/games';
 import type { StandingsSnapshot } from './types';
 import { parseDateIndex, parseGamesFile, parseStandingsSnapshot } from './validate';
 
@@ -63,4 +63,39 @@ export function watchDataFor(
 ): WatchData | null {
 	if (loaded === null || !scheduleDone) return null;
 	return loaded.cutoff === cutoff && loaded.nextGameDate === next ? loaded : null;
+}
+
+export interface ResultsData {
+	cutoff: GameDate;
+	/** The `?date=` query the data was loaded for, as given. */
+	requested: string | null;
+	index: DateIndex | null;
+	/** The chosen day's file (never after the cutoff); null when there is none or it is invalid. */
+	resultsFile: GamesFile | null;
+}
+
+/** Loads the Results page's files for a cutoff and query; null once isCurrent says a newer load has started. */
+export async function loadResultsData(
+	leagueId: string,
+	cutoff: GameDate,
+	requested: string | null,
+	loadJson: LoadJson,
+	isCurrent: () => boolean
+): Promise<ResultsData | null> {
+	const index = parseDateIndex(await loadJson(`${leagueId}/games/index.json`));
+	if (!isCurrent()) return null;
+	const chosen = pickResultsDate(requested, resultsDates(index, cutoff));
+	const resultsFile = chosen === null ? null : await loadGamesFile(leagueId, chosen, loadJson);
+	if (!isCurrent()) return null;
+	return { cutoff, requested, index, resultsFile };
+}
+
+/** The loaded data only if it was loaded for the current cutoff and query. */
+export function resultsDataFor(
+	loaded: ResultsData | null,
+	cutoff: GameDate | null,
+	requested: string | null
+): ResultsData | null {
+	if (loaded === null) return null;
+	return loaded.cutoff === cutoff && loaded.requested === requested ? loaded : null;
 }

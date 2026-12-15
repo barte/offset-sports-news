@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { Game, GamesFile } from '../core/data-files';
 import type { GameDate } from '../core/game-date';
-import { loadWatchData, watchDataFor, type LoadJson, type WatchData } from './page-data';
+import {
+	loadResultsData,
+	loadWatchData,
+	resultsDataFor,
+	watchDataFor,
+	type LoadJson,
+	type ResultsData,
+	type WatchData
+} from './page-data';
 
 const gd = (s: string): GameDate => s as GameDate;
 
@@ -137,5 +145,97 @@ describe('watchDataFor', () => {
 		const noNext = { ...loaded, nextGameDate: null };
 		expect(watchDataFor(noNext, CUTOFF, null, true)).toBe(noNext);
 		expect(watchDataFor(noNext, CUTOFF, NEXT, true)).toBeNull();
+	});
+});
+
+const resultsFiles = {
+	'nhl/games/index.json': index(['2026-12-08', '2026-12-09', '2026-12-11']),
+	'nhl/games/2026-12-08.json': gamesFile('2026-12-08', 8),
+	'nhl/games/2026-12-09.json': gamesFile('2026-12-09', 9),
+	'nhl/games/2026-12-11.json': gamesFile('2026-12-11', 11)
+};
+
+function dayPaths(paths: string[]): string[] {
+	return paths.filter((p) => p.startsWith('nhl/games/2026-'));
+}
+
+describe('loadResultsData', () => {
+	it('loads the latest day up to the cutoff by default', async () => {
+		const { loadJson } = fakeLoad(resultsFiles);
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, always);
+		expect(data?.cutoff).toBe(CUTOFF);
+		expect(data?.requested).toBeNull();
+		expect(data?.index?.dates).toEqual(['2026-12-08', '2026-12-09', '2026-12-11']);
+		expect(data?.resultsFile?.gameDate).toBe('2026-12-09');
+	});
+
+	it('loads a requested day up to the cutoff', async () => {
+		const { loadJson } = fakeLoad(resultsFiles);
+		const data = await loadResultsData('nhl', CUTOFF, '2026-12-08', loadJson, always);
+		expect(data?.requested).toBe('2026-12-08');
+		expect(data?.resultsFile?.gameDate).toBe('2026-12-08');
+	});
+
+	it('never loads a requested date after the cutoff', async () => {
+		const { loadJson, paths } = fakeLoad(resultsFiles);
+		const data = await loadResultsData('nhl', CUTOFF, '2026-12-11', loadJson, always);
+		expect(data?.resultsFile?.gameDate).toBe('2026-12-09');
+		expect(paths).not.toContain('nhl/games/2026-12-11.json');
+	});
+
+	it('has no file without an index', async () => {
+		const { loadJson, paths } = fakeLoad({});
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, always);
+		expect(data?.index).toBeNull();
+		expect(data?.resultsFile).toBeNull();
+		expect(dayPaths(paths)).toEqual([]);
+	});
+
+	it('has no file without days up to the cutoff', async () => {
+		const { loadJson, paths } = fakeLoad({ 'nhl/games/index.json': index(['2026-12-11']) });
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, always);
+		expect(data?.index?.dates).toEqual(['2026-12-11']);
+		expect(data?.resultsFile).toBeNull();
+		expect(dayPaths(paths)).toEqual([]);
+	});
+
+	it('has no file when the day file is invalid', async () => {
+		const { loadJson } = fakeLoad({
+			...resultsFiles,
+			'nhl/games/2026-12-09.json': gamesFile('2026-12-08', 9)
+		});
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, always);
+		expect(data?.resultsFile).toBeNull();
+		expect(data?.index).not.toBeNull();
+	});
+
+	it('returns null when no longer current after the index', async () => {
+		const { loadJson, paths } = fakeLoad(resultsFiles);
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, currentAnswers(false));
+		expect(data).toBeNull();
+		expect(dayPaths(paths)).toEqual([]);
+	});
+
+	it('returns null when no longer current after the file', async () => {
+		const { loadJson } = fakeLoad(resultsFiles);
+		const data = await loadResultsData('nhl', CUTOFF, null, loadJson, currentAnswers(true, false));
+		expect(data).toBeNull();
+	});
+});
+
+describe('resultsDataFor', () => {
+	const loaded: ResultsData = { cutoff: CUTOFF, requested: null, index: null, resultsFile: null };
+
+	it('returns the loaded data when it matches', () => {
+		expect(resultsDataFor(loaded, CUTOFF, null)).toBe(loaded);
+	});
+
+	it.each([
+		['nothing loaded', null, CUTOFF, null],
+		['another cutoff', loaded, gd('2026-12-09'), null],
+		['no cutoff', loaded, null, null],
+		['another requested date', loaded, CUTOFF, '2026-12-08']
+	])('returns null for %s', (_name, data, cutoff, requested) => {
+		expect(resultsDataFor(data, cutoff, requested)).toBeNull();
 	});
 });
