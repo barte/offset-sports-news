@@ -128,6 +128,18 @@ describe('CutoffState', () => {
 		expect(state.stepTarget).toBeNull();
 	});
 
+	it('is not too old without a cutoff', () => {
+		expect(setup(null).state.tooOld).toBe(false);
+	});
+
+	it('is too old one day past the data window', () => {
+		expect(setup('2026-11-19').state.tooOld).toBe(true);
+	});
+
+	it("is not too old on the window's first day", () => {
+		expect(setup('2026-11-20').state.tooOld).toBe(false);
+	});
+
 	it('has no game days before the schedule loads', () => {
 		expect(setup('2026-12-12').state.gameDays).toBeNull();
 	});

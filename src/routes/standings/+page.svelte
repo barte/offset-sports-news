@@ -1,11 +1,9 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
-	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
+	import CutoffGate from '../../lib/components/CutoffGate.svelte';
 	import StandingsTable from '../../lib/components/StandingsTable.svelte';
 	import type { GameDate } from '../../lib/core/game-date';
-	import { isOlderThanWindow } from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import { nhl } from '../../lib/leagues/nhl';
 	import type { StandingsSnapshot } from '../../lib/leagues/types';
@@ -29,16 +27,13 @@
 
 	const cutoffState = getCutoffContext();
 	const query = $derived(parseStandingsQuery(page.url.searchParams));
-	const tooOld = $derived(
-		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
-	);
 
 	let loaded = $state<Loaded | null>(null);
 	const latest = createLatestRequest();
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
-		if (cutoff === null || tooOld) return;
+		if (cutoff === null || cutoffState.tooOld) return;
 		void load(latest.begin(), cutoff);
 	});
 
@@ -62,10 +57,6 @@
 </script>
 
 <svelte:head><title>{pageTitle('Standings')}</title></svelte:head>
-
-{#if cutoffState.cutoff !== null}
-	<h1 class="visually-hidden">Standings</h1>
-{/if}
 
 {#snippet switches()}
 	<nav class="views" aria-label="Standings view">
@@ -94,26 +85,26 @@
 	{/if}
 {/snippet}
 
-{#if cutoffState.cutoff === null}
-	<SetCutoffPrompt />
-{:else if tooOld}
-	<OldCutoffNotice />
-{:else if ready === null}
-	<div class="stack"><p>Loading standings…</p></div>
-{:else if sections === null}
-	<div class="stack">
-		{#if ready.snapshot !== null}
-			{@render switches()}
+<CutoffGate heading="Standings">
+	{#snippet children(cutoff: GameDate)}
+		{#if ready === null}
+			<div class="stack"><p>Loading standings…</p></div>
+		{:else if sections === null}
+			<div class="stack">
+				{#if ready.snapshot !== null}
+					{@render switches()}
+				{/if}
+				<p>Standings for {formatGameDate(cutoff)} aren't available.</p>
+			</div>
+		{:else}
+			<div class="stack">
+				<h2 class="card-head">Standings · after {formatGameDate(cutoff)}</h2>
+				{@render switches()}
+				<StandingsTable leagueId={nhl.id} {sections} />
+			</div>
 		{/if}
-		<p>Standings for {formatGameDate(cutoffState.cutoff)} aren't available.</p>
-	</div>
-{:else}
-	<div class="stack">
-		<h2 class="card-head">Standings · after {formatGameDate(cutoffState.cutoff)}</h2>
-		{@render switches()}
-		<StandingsTable leagueId={nhl.id} {sections} />
-	</div>
-{/if}
+	{/snippet}
+</CutoffGate>
 
 <style>
 	.stack {

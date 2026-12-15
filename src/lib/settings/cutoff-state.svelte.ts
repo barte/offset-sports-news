@@ -1,6 +1,6 @@
 import { getContext, setContext } from 'svelte';
 import type { Cutoff, GameDay } from '../core/cutoff';
-import { canStepForward, stepForwardTarget } from '../core/games';
+import { canStepForward, isOlderThanWindow, stepForwardTarget } from '../core/games';
 import { todayInTimeZone, type GameDate } from '../core/game-date';
 import { cutoffFor, validGameDays } from '../core/schedule-cutoff';
 import { getCutoffGameDate } from '../core/settings';
@@ -13,6 +13,8 @@ import type { SettingsState } from './settings-state.svelte';
 export class CutoffState {
 	readonly today: GameDate;
 	readonly cutoff: GameDate | null;
+	/** True when the cutoff is older than the data the site keeps: pages show a notice, not content. */
+	readonly tooOld: boolean;
 	readonly result: Cutoff | null;
 	readonly stepTarget: GameDate | null;
 	/** The loaded schedule's game days, or null until a well-formed schedule has loaded. */
@@ -36,6 +38,7 @@ export class CutoffState {
 		this.today = todayInTimeZone(new Date(), league.timeZone);
 		const today = this.today;
 		this.cutoff = $derived(getCutoffGameDate(settings.current, league.id, today));
+		this.tooOld = $derived(this.cutoff !== null && isOlderThanWindow(this.cutoff, today));
 		// cutoffFor validates the schedule and falls back conservatively when it is null.
 		this.result = $derived(this.cutoff === null ? null : cutoffFor(this.cutoff, this.#schedule));
 		// Only once the schedule is known: the fallback instant never offers a step.
