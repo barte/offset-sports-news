@@ -1,3 +1,4 @@
+import { DATA_WINDOW_DAYS } from '../src/lib/core/games';
 import { NHL_SOURCE_IDS, NHL_SOURCES } from '../src/lib/news/sources';
 import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
@@ -22,7 +23,6 @@ export interface PipelineOutput {
 	files: Map<string, string>;
 }
 
-const WINDOW_DAYS = 30;
 const INDEX_PATH = 'nhl/news/index.json';
 
 /** Read errors from deps.readPrevious propagate on purpose: never deploy without history. */
@@ -118,7 +118,7 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	const feeds = await fetchFeeds(deps);
 	const fetchedIso = deps.now().toISOString();
 	const incoming = toArticles(deps, feeds, fetchedIso);
-	const merged = mergeArticles(previous, incoming, fetchedIso, WINDOW_DAYS);
+	const merged = mergeArticles(previous, incoming, fetchedIso, DATA_WINDOW_DAYS);
 	const byDay = groupByDay(merged);
 	const days = [...byDay.keys()].sort();
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));
