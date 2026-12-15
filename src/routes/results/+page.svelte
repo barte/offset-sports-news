@@ -4,8 +4,6 @@
 	import ResultsList from '../../lib/components/ResultsList.svelte';
 	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
-	import type { DateIndex, GamesFile } from '../../lib/core/data-files';
-	import type { GameDate } from '../../lib/core/game-date';
 	import {
 		isOlderThanWindow,
 		pickResultsDate,
@@ -14,17 +12,15 @@
 	} from '../../lib/core/games';
 	import { formatGameDate } from '../../lib/format';
 	import { nhl } from '../../lib/leagues/nhl';
-	import { parseDateIndex, parseGamesFile } from '../../lib/leagues/validate';
+	import {
+		loadResultsData,
+		resultsDataFor,
+		type LoadJson,
+		type ResultsData
+	} from '../../lib/leagues/page-data';
 	import { dataUrl } from '../../lib/news/data-url';
 	import { fetchJson } from '../../lib/news/load';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
-
-	interface Loaded {
-		cutoff: GameDate;
-		requested: string | null;
-		index: DateIndex | null;
-		resultsFile: GamesFile | null;
-	}
 
 	const cutoffState = getCutoffContext();
 	const requested = $derived(page.url.searchParams.get('date'));
@@ -32,35 +28,24 @@
 		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
 	);
 
-	let loaded = $state<Loaded | null>(null);
+	let loaded = $state<ResultsData | null>(null);
 	let requestCounter = 0;
+	const loadJson: LoadJson = (path) => fetchJson<unknown>(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
+		const wanted = requested;
 		if (cutoff === null || tooOld) return;
 		const token = ++requestCounter;
-		void load(token, cutoff, requested);
+		void loadResultsData(nhl.id, cutoff, wanted, loadJson, () => token === requestCounter).then(
+			(data) => {
+				if (data !== null && token === requestCounter) loaded = data;
+			}
+		);
 	});
 
-	async function loadFile(date: GameDate): Promise<GamesFile | null> {
-		return parseGamesFile(await fetchJson<unknown>(dataUrl(`nhl/games/${date}.json`)), date);
-	}
-
-	async function load(token: number, cutoff: GameDate, wanted: string | null): Promise<void> {
-		const index = parseDateIndex(await fetchJson<unknown>(dataUrl('nhl/games/index.json')));
-		if (token !== requestCounter) return;
-		const chosenDate = pickResultsDate(wanted, resultsDates(index, cutoff));
-		const resultsFile = chosenDate === null ? null : await loadFile(chosenDate);
-		if (token !== requestCounter) return;
-		loaded = { cutoff, requested: wanted, index, resultsFile };
-	}
-
 	// Nothing selection-derived is shown until the data matches the current cutoff and query.
-	const ready = $derived(
-		loaded !== null && loaded.cutoff === cutoffState.cutoff && loaded.requested === requested
-			? loaded
-			: null
-	);
+	const ready = $derived(resultsDataFor(loaded, cutoffState.cutoff, requested));
 	const dates = $derived(
 		ready === null || cutoffState.cutoff === null
 			? []

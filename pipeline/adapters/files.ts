@@ -71,7 +71,13 @@ export async function writeOutput(root: string, output: PipelineOutput): Promise
 			if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error;
 			hadOld = false;
 		}
-		await rename(tmp, target);
+		try {
+			await rename(tmp, target);
+		} catch (error) {
+			// Put the previous output back so the next run still finds its history.
+			if (hadOld) await rename(old, target);
+			throw error;
+		}
 		if (hadOld) await rm(old, { recursive: true, force: true });
 	} finally {
 		await rm(tmp, { recursive: true, force: true });

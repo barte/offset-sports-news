@@ -1,6 +1,7 @@
 import { createFileReader, createUrlReader, writeOutput } from './adapters/files';
 import { fetchText } from './adapters/http';
 import { errorMessage } from './helpers';
+import { hasUsableOutput } from './output-guard';
 import { runPipeline } from './pipeline';
 
 function arg(name: string, fallback: string): string {
@@ -21,9 +22,7 @@ async function main(): Promise<void> {
 		now: () => new Date(),
 		log
 	});
-	const hasNews = [...output.files.keys()].some((k) => k.startsWith('nhl/news/20'));
-	const hasSchedule = output.files.has('nhl/schedule.json');
-	if (!hasNews && !hasSchedule) {
+	if (!hasUsableOutput(output)) {
 		log('every source and the schedule failed, writing nothing');
 		process.exitCode = 1;
 		return;
