@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../core/game-date';
-import { row } from './standings-fixtures';
+import { row } from './standings-fixtures.test-helper';
 import { conferenceRows, inRankOrder, twoDivisions, type RankKey } from './standings-shape';
 import type { StandingsRow, StandingsSnapshot } from './types';
 

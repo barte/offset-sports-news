@@ -24,7 +24,7 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # No continue-on-error: run.ts exits 1 only when everything failed, and then the job must fail so the live site and its data stay untouched.
+      # No continue-on-error: run.ts exits 1 when nothing new was fetched (every feed, the schedule and standings failed), and then the job must fail so the live site and its data stay untouched.
       - run: npm run pipeline -- --previous=https://barte.github.io/offset-sports-news/data
       - run: npm run build
         env:

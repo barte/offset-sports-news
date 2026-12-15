@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../core/game-date';
 import { wildCardView } from './nhl-wild-card';
-import { row } from './standings-fixtures';
+import { row } from './standings-fixtures.test-helper';
 import type { StandingsRow, StandingsSnapshot } from './types';
 
 /** Synthetic conference: divisions "Atlantic" and "Metropolitan", 8 teams each. */
