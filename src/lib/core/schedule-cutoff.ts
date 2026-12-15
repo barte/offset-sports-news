@@ -1,5 +1,4 @@
 import { computeCutoff, type Cutoff, type GameDay } from './cutoff';
-import type { ScheduleFile } from './data-files';
 import { isGameDate, type GameDate } from './game-date';
 import { isRecord } from './is-record';
 
@@ -57,9 +56,4 @@ export function cutoffFor(cutoffGameDate: GameDate, schedule: unknown): Cutoff {
 		(day) => day.gameDate >= valid.from && day.gameDate < valid.to
 	);
 	return computeCutoff(cutoffGameDate, covered);
-}
-
-/** The cutoff instant only; see cutoffFor. */
-export function cutoffInstantFor(cutoffGameDate: GameDate, schedule: ScheduleFile | null): Date {
-	return cutoffFor(cutoffGameDate, schedule).instant;
 }
