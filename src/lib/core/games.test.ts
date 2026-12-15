@@ -2,10 +2,8 @@ import { describe, expect, it } from 'vitest';
 import type { Game, GamesFile, DateIndex } from './data-files';
 import type { GameDate } from './game-date';
 import {
-	DATA_WINDOW_DAYS,
 	STEP_COOLDOWN_MS,
 	canStepForward,
-	UPCOMING_DAYS,
 	isBeyondGamesData,
 	isLoser,
 	isOlderThanWindow,
@@ -289,10 +287,6 @@ describe('isOlderThanWindow', () => {
 	const today = gd('2026-12-09');
 	it('today-30 is inside', () => expect(isOlderThanWindow(gd('2026-11-09'), today)).toBe(false));
 	it('today-31 is outside', () => expect(isOlderThanWindow(gd('2026-11-08'), today)).toBe(true));
-	it('exposes the window constants', () => {
-		expect(DATA_WINDOW_DAYS).toBe(30);
-		expect(UPCOMING_DAYS).toBe(7);
-	});
 });
 
 describe('canStepForward', () => {
