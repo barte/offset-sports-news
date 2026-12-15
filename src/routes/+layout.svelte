@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import favicon from '#lib/assets/favicon.svg';
+	import favicon from '../lib/assets/favicon.svg';
 	import '../lib/styles/global.css';
 	import { isCurrentPath, isNewsRoot, NAV_ITEMS } from '../lib/nav';
 	import CutoffBanner from '../lib/components/CutoffBanner.svelte';

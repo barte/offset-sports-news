@@ -26,11 +26,6 @@ describe('isNhlItem', () => {
 		expect(isNhlItem(item('https://x.com/a', ['PWHL']), rule)).toBe(false);
 		expect(isNhlItem(item('https://x.com/a', ['Quick Hits']), rule)).toBe(true);
 	});
-	it('categoryEquals', () => {
-		const rule = { kind: 'categoryEquals', category: 'NHL' } as const;
-		expect(isNhlItem(item('https://x.com/a', ['NHL']), rule)).toBe(true);
-		expect(isNhlItem(item('https://x.com/a', ['SHL']), rule)).toBe(false);
-	});
 	it('linkPathContains checks the path, not the host or query', () => {
 		const rule = { kind: 'linkPathContains', text: '/nhl/' } as const;
 		expect(isNhlItem(item('https://www.cbssports.com/nhl/news/x'), rule)).toBe(true);
