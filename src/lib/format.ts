@@ -1,7 +1,7 @@
 import type { Cutoff } from './core/cutoff';
+import type { GameEnd } from './core/data-files';
 import type { ResultOutcome } from './core/games';
 import type { GameDate } from './core/game-date';
-import type { GameEnd } from './leagues/types';
 
 const formatter = new Intl.DateTimeFormat('en-US', {
 	weekday: 'short',
@@ -71,7 +71,7 @@ export function cutoffWindowText(cutoffGameDate: GameDate, cutoff: Cutoff): stri
 }
 
 /** Labels how a finished game ended: "Final", "Final/OT" or "Final/SO". */
-export function finalLabel(end: GameEnd): string {
+function finalLabel(end: GameEnd): string {
 	return end === 'REG' ? 'Final' : `Final/${end}`;
 }
 

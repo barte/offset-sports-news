@@ -1,4 +1,5 @@
 import { effectiveTimestamp } from '../../src/lib/core/article-time';
+import { compareStrings } from '../../src/lib/core/compare';
 import { parseInstant } from '../../src/lib/core/instant';
 import { articleDayKey } from '../../src/lib/news/day-key';
 import type { Article } from '../../src/lib/news/types';
@@ -17,7 +18,7 @@ function stamp(article: Article): Stamped | null {
 
 function compareNewestFirst(a: Stamped, b: Stamped): number {
 	if (a.time !== b.time) return b.time - a.time;
-	return a.article.id < b.article.id ? -1 : a.article.id > b.article.id ? 1 : 0;
+	return compareStrings(a.article.id, b.article.id);
 }
 
 /**

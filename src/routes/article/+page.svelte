@@ -4,14 +4,16 @@
 	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
 	import SourceName from '../../lib/components/SourceName.svelte';
 	import { formatArticleTime } from '../../lib/format';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { parsePageParam } from '../../lib/news/paging';
 	import { findReadableArticle } from '../../lib/news/select';
 	import { NHL_SOURCE_IDS, sourceName } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
+	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
 
@@ -23,7 +25,7 @@
 
 	let articles = $state<unknown[]>([]);
 	let loadedDay = $state<string | null>(null);
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 
 	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
 	const invalidQuery = $derived(id === null || id === '' || !isDayKey(day));
@@ -42,14 +44,19 @@
 	$effect(() => {
 		if (cutoff === null || !isDayKey(day)) return;
 		const requestedDay = day;
-		const token = ++requestCounter;
-		void fetchJson<unknown>(dataUrl(`nhl/news/${requestedDay}.json`)).then((file) => {
-			if (token !== requestCounter) return;
+		const isCurrent = latest.begin();
+		void fetchJson(dataUrl(`nhl/news/${requestedDay}.json`)).then((file) => {
+			if (!isCurrent()) return;
 			articles = Array.isArray(file) ? file : [];
 			loadedDay = requestedDay;
 		});
 	});
 </script>
+
+<svelte:head>
+	<!-- Only the cutoff-filtered article may name the tab: a hidden headline must not leak. -->
+	<title>{pageTitle(cutoff !== null && article !== null ? article.title : 'Article')}</title>
+</svelte:head>
 
 {#if cutoff === null}
 	<SetCutoffPrompt />

@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { isRecord } from '../../src/lib/core/is-record';
 import { parseInstant } from '../../src/lib/core/instant';
 import { parseFeedDate } from './feed-date';
 
@@ -19,12 +20,6 @@ const parser = new XMLParser({
 	trimValues: true,
 	isArray: (name) => name === 'item' || name === 'category'
 });
-
-function asRecord(value: unknown): Record<string, unknown> | null {
-	return typeof value === 'object' && value !== null && !Array.isArray(value)
-		? (value as Record<string, unknown>)
-		: null;
-}
 
 /** A repeated element parses to an array; use the first non-empty string. */
 function text(value: unknown): string {
@@ -70,13 +65,11 @@ function toItem(item: Record<string, unknown>): FeedItem {
 export function parseFeed(xml: string): FeedItem[] {
 	try {
 		const doc: unknown = parser.parse(xml);
-		const channel = asRecord(asRecord(asRecord(doc)?.rss)?.channel);
-		const items: unknown = channel?.item;
+		const rss = isRecord(doc) ? doc.rss : undefined;
+		const channel = isRecord(rss) ? rss.channel : undefined;
+		const items = isRecord(channel) ? channel.item : undefined;
 		if (!Array.isArray(items)) return [];
-		return items.flatMap((entry: unknown) => {
-			const record = asRecord(entry);
-			return record ? [toItem(record)] : [];
-		});
+		return (items as unknown[]).flatMap((entry) => (isRecord(entry) ? [toItem(entry)] : []));
 	} catch {
 		return [];
 	}

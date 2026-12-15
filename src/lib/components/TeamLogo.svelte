@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { logoPath } from '../leagues/logos';
-	import { dataUrl } from '../news/data-url';
+	import { dataUrl } from '../data/data-url';
 	import { getThemeContext } from '../settings/theme-state.svelte';
 
 	let {

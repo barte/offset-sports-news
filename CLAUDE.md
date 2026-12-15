@@ -17,7 +17,7 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 - **TypeScript (strict)** everywhere: the site, the data pipeline and the shared core.
 - **SvelteKit with `adapter-static`.** The owner knows SvelteKit, and its static builds fit GitHub Pages. The output is a single-page app with no server.
 - **GitHub Pages** for hosting. It's free, there's no server to run, and the URL is public.
-- **GitHub Actions** on a schedule (~every 30 min) runs the data pipeline, builds the site and deploys it. Up-to-the-minute data isn't needed: everything a user is allowed to see is already hours old.
+- **GitHub Actions** runs the data pipeline, builds the site and deploys it on a schedule (~every 30 min), on every push to `main` and on manual runs (`deploy.yml`). Up-to-the-minute data isn't needed: everything a user is allowed to see is already hours old. `ci.yml` runs lint, type check, tests and build on pull requests into `main` and `develop` (the required `ci` check).
 - **Data sources:** RSS feeds (some include full article text) and the unofficial NHL API at `api-web.nhle.com` (schedule, standings by date). The NHL API sends no CORS headers, so only the pipeline calls it, never the browser.
 - **No database, no accounts.** User settings live in the browser's `localStorage`. This is safe across devices: a device with an older cutoff shows less, never more.
 - **Vitest** for tests. **npm** as the package manager.
@@ -29,7 +29,10 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 - Format with Prettier and lint with ESLint (with the SvelteKit defaults).
 - Naming: `camelCase` for functions and variables, `PascalCase` for types and Svelte components, `kebab-case` for file names other than components.
 - Kit config lives in `vite.config.ts`; there is no `svelte.config.js`.
-- There is no `$lib` alias; use relative imports.
+- There is no `$lib` (or `#lib`) alias; use relative imports.
+- Loaded or parsed JSON is `unknown` until a validator narrows it (`fetchJson` returns `unknown`; validators live in `leagues/validate.ts`, `leagues/standings-shape.ts` and `news/validate.ts`).
+- Reuse the shared helpers instead of writing local copies: `isRecord`, `compareStrings` and `parseInstant` in `src/lib/core/`; `tryParse` and `errorMessage` in `pipeline/helpers.ts`; `createFailureLimit` in `pipeline/failure-limit.ts`.
+- Data-file types (`ScheduleFile`, `GamesFile`, `Game`, `DateIndex`) live in `src/lib/core/data-files.ts`, so `core/` imports only from itself.
 - Node 25 is unsupported (Vitest's engine range), so use the version in `.nvmrc`.
 - UI text is in English only. Don't add an i18n layer.
 - Represent time as UTC ISO-8601 strings or `Date` objects in UTC. Convert to the user's local time zone only when displaying.
@@ -37,17 +40,19 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 ## Architecture
 
 ```
-GitHub Actions (cron) → pipeline: adapters (I/O) → core (pure) → static/data/**.json → SvelteKit build → GitHub Pages
-Browser: loads JSON → core filters by the user's cutoff → renders
+GitHub Actions (cron, push to main, manual) → pipeline: adapters (I/O) → transform + core (pure) → static/data/**.json → SvelteKit build → GitHub Pages
+Browser: loads JSON (lib/data) → validates → core filters by the user's cutoff → renders
 ```
 
-- **The cutoff logic is the heart of the app.** It lives in one pure module in `src/lib/core/`, and both the pipeline and the browser use it. Never duplicate the filtering logic elsewhere.
-- **How the cutoff works.** The user picks a game date D. The cutoff instant is the first game start (`startTimeUTC`) of the next game date that has games. Content is visible only if its timestamp is strictly before that instant. If no later game is known, fall back to D+1 at 12:00 UTC.
-- **An article's timestamp** is `max(published, updated, firstSeen)`. When there's no reliable timestamp, hide the article. The pipeline keeps the first version of each article it sees and ignores later edits, because sites add final scores to previews after publishing.
-- **All network I/O lives in pipeline adapters** (`pipeline/adapters/`). `core/` never fetches data, reads files or touches `localStorage`.
-- **League boundary.** Each league is a config entry (sources, metadata) plus an adapter implementing a shared interface (schedule, results, standings). The NHL is the only implementation for now. The pipeline reaches a league only through `LeagueAdapter` (`pipeline/adapters/league.ts`); league-specific code stays in its adapter and config.
-- **Feed HTML is untrusted.** Sanitize it in the pipeline with an allowlist before writing any JSON. Never render unsanitized HTML in the browser.
-- **State between pipeline runs** is read back from the previously deployed data on the live site. Article data is never committed to git.
+- **The cutoff logic is the heart of the app.** It lives in `src/lib/core/` (`cutoff.ts`: `computeCutoff`, `isVisible`; `schedule-cutoff.ts`: `cutoffFor` from an untrusted schedule), and both the pipeline and the browser use it. Never duplicate the filtering logic elsewhere.
+- **How the cutoff works.** The user picks a game date D. The cutoff instant is the first game start (`firstStartUTC` in the schedule's game days) of the next game date that has games. Content is visible only if its timestamp is strictly before that instant. If no later game is known, or that start is missing, invalid or later than the next game date + 1 at 12:00 UTC, fall back to D+1 at 12:00 UTC. An invalid D throws (fails closed).
+- **An article's timestamp** is `max(published, updated, firstSeen)` (`core/article-time.ts`). When there's no reliable timestamp, hide the article. The pipeline keeps the first version of each article it sees and ignores later edits (`pipeline/transform/merge.ts`), because sites add final scores to previews after publishing.
+- **All external network I/O lives in pipeline adapters** (`pipeline/adapters/`). The browser only loads the site's own generated JSON, through `src/lib/data/` (`dataUrl`, `fetchJson`). `localStorage` is touched only in `src/lib/settings/storage.ts`. `core/` never fetches data, reads files or touches `localStorage`.
+- **League boundary.** A league is a `LeagueConfig` (`src/lib/leagues/`: id, name, time zone, season length) plus an adapter implementing `LeagueAdapter` (`pipeline/adapters/league.ts`: `fetchSchedule` for game days and games/results, `fetchStandings`, `fetchLogo`). The NHL is the only implementation for now (`pipeline/adapters/nhl.ts`). The pipeline reaches a league only through `LeagueAdapter`, from `pipeline/league-data.ts`. League-specific code stays in the adapter, its pure parsers (`pipeline/transform/nhl-*.ts`) and the league's files in `src/lib/leagues/` (`nhl.ts`, `nhl-*.ts`). News sources are listed per league in `src/lib/news/sources.ts` (`NHL_SOURCES`).
+- **Feed HTML is untrusted.** Sanitize it in the pipeline with an allowlist before writing any JSON (`transform/sanitize.ts`; logos as allowlisted SVG in `transform/logo.ts`). Never render unsanitized HTML in the browser.
+- **State between pipeline runs** is read back from the previously deployed data on the live site. Article data is never committed to git. A read error on the previous data stops the run; it never deploys without history.
+- **A run that fetched nothing new writes nothing.** When every feed, the schedule and every standings date failed, `pipeline/output-guard.ts` stops the run (exit 1), so the live site keeps its last data. With `--always-publish` (pushes to `main` and manual runs) it republishes the previous data instead, so a hotfix still deploys during an outage.
+- **Data pages gate through `CutoffGate`.** It's the one place a page decides what to show: only the set-cutoff prompt without a cutoff, only the old-cutoff notice when the cutoff is older than the data window, otherwise the content. Pages load data with `latest-request.ts`, so only the latest request's result is kept.
 - No global mutable state. Pass configuration in as arguments. Functions do one thing.
 - Every external call has explicit error handling. If one source fails, log it and continue with the others. Never let a failure produce unfiltered output.
 
@@ -101,25 +106,35 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   └── plans/                # Implementation plans (approved before coding)
 ├── src/
 │   ├── lib/
-│   │   ├── core/             # Pure logic: cutoff, filtering, timestamps (shared with pipeline); tests sit next to it as *.test.ts
-│   │   ├── news/             # News types, sources, selection
-│   │   ├── leagues/          # League config + types (nhl/)
-│   │   └── components/       # Svelte components
-│   └── routes/               # News, article, results, standings, settings
+│   │   ├── core/             # Pure logic shared with the pipeline: cutoff, games selection, timestamps, settings parsing, data-file types, shared helpers
+│   │   ├── data/             # Browser loading of the site's own JSON (dataUrl, fetchJson)
+│   │   ├── settings/         # localStorage access and the Svelte state for settings, cutoff and theme
+│   │   ├── news/             # News types, sources (NHL_SOURCES), validation, selection, grouping, paging
+│   │   ├── leagues/          # LeagueConfig + types, NHL config/teams/wild card/race, standings views, validation, page data loading
+│   │   ├── components/       # Svelte components (CutoffGate wraps every data page)
+│   │   ├── styles/, assets/  # Global CSS, font, favicon, hero photo
+│   │   └── *.ts              # Small UI helpers: format, nav, page-title, contrast, latest-request
+│   └── routes/               # News (/), article, results, watch, standings, settings
 ├── pipeline/
-│   ├── adapters/             # RSS + NHL API fetchers (all network I/O)
-│   │   ├── league.ts         # LeagueAdapter interface (schedule, results, standings)
-│   │   └── nhl.ts            # NHL implementation of LeagueAdapter
-│   ├── transform/            # Pure: parse, classify, sanitize, merge
-│   ├── league-data.ts        # Builds league files (schedule, games, standings) via LeagueAdapter
-│   └── run.ts                # Entry point: fetch → core → write static/data/
+│   ├── adapters/             # All network and file I/O
+│   │   ├── league.ts         # LeagueAdapter interface (schedule + games, standings, logos)
+│   │   ├── nhl.ts            # NHL implementation of LeagueAdapter
+│   │   ├── http.ts           # fetchText for feeds and the NHL API
+│   │   └── files.ts          # Previous-data readers (dir or URL) and the atomic output write
+│   ├── transform/            # Pure: parse, classify, sanitize, merge, NHL parsers, logos, freshness
+│   ├── pipeline.ts           # runPipeline: news + league data → output files and fetch counts
+│   ├── league-data.ts        # Builds league files (schedule, games, standings, logos) via LeagueAdapter
+│   ├── output-guard.ts       # Write, republish or stop, from the fetch counts
+│   ├── failure-limit.ts      # Stops a fetch loop after failures in a row
+│   ├── helpers.ts            # tryParse, errorMessage
+│   └── run.ts                # CLI entry: arguments → runPipeline → output guard → write static/data/
 ├── static/data/              # Generated JSON (gitignored)
-└── .github/workflows/        # Scheduled pipeline + Pages deploy
+└── .github/workflows/        # ci.yml (PR checks) + deploy.yml (pipeline, build, Pages deploy)
 ```
 
 ## Setup, run, test
 
-Tests are colocated as `*.test.ts` next to the code they cover (the `sv` default). Test fixtures are small, hand-written and modeled on real feed/API responses; never copy real feed content into the repo. They go next to the tests that use them.
+Tests are colocated as `*.test.ts` next to the code they cover (the `sv` default). Test fixtures are small, hand-written and modeled on real feed/API responses; never copy real feed content into the repo. They go next to the tests that use them. Shared test-only helpers are named `*.test-helper.ts` (for example `leagues/standings-fixtures.test-helper.ts`).
 
 ```
 npm install
@@ -130,10 +145,12 @@ npm run check                 # svelte-check (types)
 npm run lint                  # Prettier check + ESLint
 npm run format                # Prettier write
 npm test                      # Vitest, single run
+npm run test:unit             # Vitest, watch mode
 npx vitest run src/lib/core/cutoff.test.ts -t "<test name>"   # single test
 BASE_PATH=/offset-sports-news npm run build   # build for the GitHub Pages sub-path
 BASE_PATH=/offset-sports-news npm run preview # preview that build (without BASE_PATH the CSS 404s and the page is blank)
 npm run pipeline              # fetch data into static/data/
 npm start                     # pipeline, then the dev server (starts even if the fetch fails)
 npm run pipeline -- --previous=<dir-or-url> --out=<dir>   # read previous state from, write to
+npm run pipeline -- --always-publish   # republish previous data even when nothing new was fetched (deploys on push and manual runs)
 ```

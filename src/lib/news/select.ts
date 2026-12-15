@@ -1,4 +1,5 @@
 import { effectiveTimestamp } from '../core/article-time';
+import { compareStrings } from '../core/compare';
 import { isVisible } from '../core/cutoff';
 import { parseInstant } from '../core/instant';
 import type { Article, NewsIndex } from './types';
@@ -50,15 +51,7 @@ export function selectVisibleArticles(
 		const published = parseInstant(candidate.published);
 		entries.push({ article: candidate, time: (published ?? timestamp).getTime() });
 	}
-	entries.sort((a, b) =>
-		b.time !== a.time
-			? b.time - a.time
-			: a.article.id < b.article.id
-				? -1
-				: a.article.id > b.article.id
-					? 1
-					: 0
-	);
+	entries.sort((a, b) => b.time - a.time || compareStrings(a.article.id, b.article.id));
 	return entries.map((entry) => entry.article);
 }
 

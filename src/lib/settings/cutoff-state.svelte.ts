@@ -1,22 +1,27 @@
 import { getContext, setContext } from 'svelte';
-import type { Cutoff } from '../core/cutoff';
-import { canStepForward, stepForwardTarget } from '../core/games';
+import type { Cutoff, GameDay } from '../core/cutoff';
+import { canStepForward, isOlderThanWindow, stepForwardTarget } from '../core/games';
 import { todayInTimeZone, type GameDate } from '../core/game-date';
-import { cutoffFor } from '../core/schedule-cutoff';
+import { cutoffFor, validGameDays } from '../core/schedule-cutoff';
 import { getCutoffGameDate } from '../core/settings';
-import type { LeagueConfig, ScheduleFile } from '../leagues/types';
-import { dataUrl } from '../news/data-url';
-import { fetchJson } from '../news/load';
+import type { LeagueConfig } from '../leagues/types';
+import { dataUrl } from '../data/data-url';
+import { fetchJson } from '../data/fetch-json';
 import type { SettingsState } from './settings-state.svelte';
 
 /** The cutoff for one league, derived from settings and the schedule, shared by all pages. */
 export class CutoffState {
 	readonly today: GameDate;
 	readonly cutoff: GameDate | null;
+	/** True when the cutoff is older than the data the site keeps: pages show a notice, not content. */
+	readonly tooOld: boolean;
 	readonly result: Cutoff | null;
 	readonly stepTarget: GameDate | null;
+	/** The loaded schedule's game days, or null until a well-formed schedule has loaded. */
+	readonly gameDays: GameDay[] | null;
 
-	#schedule = $state<ScheduleFile | null>(null);
+	/** Untrusted JSON: cutoffFor and validGameDays validate it on every read. */
+	#schedule = $state<unknown>(null);
 	#scheduleDone = $state(false);
 	#lastStepAt: number | null = null;
 
@@ -33,14 +38,12 @@ export class CutoffState {
 		this.today = todayInTimeZone(new Date(), league.timeZone);
 		const today = this.today;
 		this.cutoff = $derived(getCutoffGameDate(settings.current, league.id, today));
+		this.tooOld = $derived(this.cutoff !== null && isOlderThanWindow(this.cutoff, today));
 		// cutoffFor validates the schedule and falls back conservatively when it is null.
 		this.result = $derived(this.cutoff === null ? null : cutoffFor(this.cutoff, this.#schedule));
 		// Only once the schedule is known: the fallback instant never offers a step.
 		this.stepTarget = $derived(this.#scheduleDone ? stepForwardTarget(this.result, today) : null);
-	}
-
-	get schedule(): ScheduleFile | null {
-		return this.#schedule;
+		this.gameDays = $derived(validGameDays(this.#schedule));
 	}
 
 	get scheduleDone(): boolean {
@@ -48,7 +51,7 @@ export class CutoffState {
 	}
 
 	async loadSchedule(): Promise<void> {
-		const file = await fetchJson<ScheduleFile>(dataUrl(`${this.#league.id}/schedule.json`));
+		const file = await fetchJson(dataUrl(`${this.#league.id}/schedule.json`));
 		this.#schedule = file;
 		this.#scheduleDone = true;
 	}

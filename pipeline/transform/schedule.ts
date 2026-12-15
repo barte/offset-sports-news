@@ -1,10 +1,8 @@
+import { compareStrings } from '../../src/lib/core/compare';
 import type { GameDay } from '../../src/lib/core/cutoff';
 import { isGameDate, type GameDate } from '../../src/lib/core/game-date';
 import { parseInstant } from '../../src/lib/core/instant';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
+import { isRecord } from '../../src/lib/core/is-record';
 
 /**
  * Turns NHL schedule responses into one game day per date with games (earliest
@@ -32,6 +30,6 @@ export function buildGameDays(responses: readonly unknown[]): GameDay[] | null {
 		}
 	}
 	return [...earliest.entries()]
-		.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+		.sort(([a], [b]) => compareStrings(a, b))
 		.map(([gameDate, { start }]) => ({ gameDate, firstStartUTC: start }));
 }

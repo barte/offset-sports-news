@@ -33,6 +33,7 @@ npm run pipeline                                # writes static/data/
 npm start                                       # pipeline, then the dev server (starts even if the fetch fails)
 npm run pipeline -- --previous=<dir-or-url>     # where to read the previous run's data
 npm run pipeline -- --out=<dir>                 # where to write (default static/data)
+npm run pipeline -- --always-publish            # republish the previous data even when nothing new was fetched
 ```
 
 - **Sources:** the RSS feeds listed in `src/lib/news/sources.ts` and the NHL schedule and standings APIs (`api-web.nhle.com`). Only the pipeline calls them, never the browser.
@@ -41,7 +42,7 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 - **Team logos:** downloaded from the NHL by the pipeline and served from this site, as `nhl/logos/<ABBREV>-light.svg` and `-dark.svg`. A valid copy from the previous run is reused, never refetched. They are trademarks of the NHL and its teams, shown only to identify teams on this non-commercial site.
 - **Reuse limit:** the schedule and game files are reused from the previous run only while they are less than 24 hours old. Standings for a past day are treated as final, and not fetched again, once they were fetched after the next game day had started.
 - **Article text is never committed.** `static/data/` is gitignored. The text exists only in the deployed site output, in a 30-day rolling window.
-- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes and on every push to `main`, then builds and deploys. If nothing can be produced, or the previous data can't be read, the job fails and the live site stays as it is.
+- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes, on every push to `main` and on manual runs, then builds and deploys. If the previous data can't be read, the job fails and the live site stays as it is. If nothing new was fetched (every feed, the schedule and the standings failed), a scheduled run fails the same way, while a push to `main` or a manual run republishes the previous data (`--always-publish`), so a fix can still deploy during an outage.
 - GitHub disables scheduled workflows after 60 days without repository activity. If the site stops updating, re-enable the workflow in the Actions tab.
 
 ## License

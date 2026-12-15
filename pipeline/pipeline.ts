@@ -1,8 +1,10 @@
+import { DATA_WINDOW_DAYS } from '../src/lib/core/games';
 import { NHL_SOURCE_IDS, NHL_SOURCES } from '../src/lib/news/sources';
 import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
 import { createNhlAdapter } from './adapters/nhl';
 import { buildLeagueFiles } from './league-data';
+import { errorMessage, tryParse } from './helpers';
 import { keepListedSources } from './transform/listed-sources';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
 import { groupByDay, mergeArticles } from './transform/merge';
@@ -17,24 +19,22 @@ export interface PipelineDeps {
 	log(message: string): void;
 }
 
+/** What this run fetched fresh; reused previous data doesn't count. */
+export interface FetchCounts {
+	/** News sources whose feed was fetched and parsed. */
+	feeds: number;
+	/** The schedule fetch succeeded. */
+	schedule: boolean;
+	/** Standings dates fetched successfully. */
+	standings: number;
+}
+
 export interface PipelineOutput {
 	files: Map<string, string>;
+	fetched: FetchCounts;
 }
 
-const WINDOW_DAYS = 30;
 const INDEX_PATH = 'nhl/news/index.json';
-
-function tryParse(text: string): unknown {
-	try {
-		return JSON.parse(text) as unknown;
-	} catch {
-		return undefined;
-	}
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
-}
 
 /** Read errors from deps.readPrevious propagate on purpose: never deploy without history. */
 async function readPreviousArticles(deps: PipelineDeps): Promise<Article[]> {
@@ -129,14 +129,20 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	const feeds = await fetchFeeds(deps);
 	const fetchedIso = deps.now().toISOString();
 	const incoming = toArticles(deps, feeds, fetchedIso);
-	const merged = mergeArticles(previous, incoming, fetchedIso, WINDOW_DAYS);
+	const merged = mergeArticles(previous, incoming, fetchedIso, DATA_WINDOW_DAYS);
 	const byDay = groupByDay(merged);
 	const days = [...byDay.keys()].sort();
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));
 	files.set(INDEX_PATH, JSON.stringify({ generatedAt: nowIso, days }));
 
-	for (const [path, text] of await buildLeagueFiles(createNhlAdapter(deps), deps, now)) {
-		files.set(path, text);
-	}
-	return { files };
+	const league = await buildLeagueFiles(createNhlAdapter(deps), deps, now);
+	for (const [path, text] of league.files) files.set(path, text);
+	return {
+		files,
+		fetched: {
+			feeds: feeds.length,
+			schedule: league.scheduleFetched,
+			standings: league.standingsFetched
+		}
+	};
 }

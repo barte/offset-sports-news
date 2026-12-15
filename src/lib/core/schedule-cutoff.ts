@@ -1,10 +1,6 @@
-import type { ScheduleFile } from '../leagues/types';
 import { computeCutoff, type Cutoff, type GameDay } from './cutoff';
 import { isGameDate, type GameDate } from './game-date';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null;
-}
+import { isRecord } from './is-record';
 
 /**
  * Checks everything about a schedule loaded from untrusted JSON. Returns the
@@ -60,9 +56,4 @@ export function cutoffFor(cutoffGameDate: GameDate, schedule: unknown): Cutoff {
 		(day) => day.gameDate >= valid.from && day.gameDate < valid.to
 	);
 	return computeCutoff(cutoffGameDate, covered);
-}
-
-/** The cutoff instant only; see cutoffFor. */
-export function cutoffInstantFor(cutoffGameDate: GameDate, schedule: ScheduleFile | null): Date {
-	return cutoffFor(cutoffGameDate, schedule).instant;
 }

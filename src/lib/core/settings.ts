@@ -1,4 +1,5 @@
 import { isGameDate, type GameDate } from './game-date';
+import { isRecord } from './is-record';
 
 export const SETTINGS_VERSION = 1;
 
@@ -27,10 +28,10 @@ function sortedUnique(values: readonly string[]): string[] {
 
 /** Malformed watch data never invalidates the settings: bad entries are dropped, bad fields default. */
 function parseWatch(value: unknown): Partial<Record<string, WatchSettings>> | undefined {
-	if (!isPlainObject(value)) return undefined;
+	if (!isRecord(value)) return undefined;
 	const watch: Partial<Record<string, WatchSettings>> = {};
 	for (const [id, entry] of Object.entries(value)) {
-		if (!isPlainObject(entry)) continue;
+		if (!isRecord(entry)) continue;
 		const teams = Array.isArray(entry.followedTeams) ? entry.followedTeams : [];
 		watch[id] = {
 			followedTeams: sortedUnique(
@@ -47,10 +48,6 @@ function keepWatch(settings: Settings | null): Pick<Settings, 'watch'> {
 	return settings?.watch === undefined ? {} : { watch: settings.watch };
 }
 
-function isPlainObject(value: unknown): value is Record<string, unknown> {
-	return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
-
 export function parseSettings(raw: string | null): Settings | null {
 	if (raw === null) return null;
 	let data: unknown;
@@ -59,15 +56,15 @@ export function parseSettings(raw: string | null): Settings | null {
 	} catch {
 		return null;
 	}
-	if (!isPlainObject(data) || data.version !== SETTINGS_VERSION) return null;
+	if (!isRecord(data) || data.version !== SETTINGS_VERSION) return null;
 	const { leagues, disabledSources } = data;
-	if (!isPlainObject(leagues)) return null;
+	if (!isRecord(leagues)) return null;
 	if (!Array.isArray(disabledSources) || !disabledSources.every((s) => typeof s === 'string')) {
 		return null;
 	}
 	const parsedLeagues: Partial<Record<string, LeagueSettings>> = {};
 	for (const [id, entry] of Object.entries(leagues)) {
-		if (isPlainObject(entry) && isGameDate(entry.cutoffGameDate)) {
+		if (isRecord(entry) && isGameDate(entry.cutoffGameDate)) {
 			parsedLeagues[id] = { cutoffGameDate: entry.cutoffGameDate };
 		}
 	}
@@ -82,23 +79,6 @@ export function parseSettings(raw: string | null): Settings | null {
 
 export function serializeSettings(settings: Settings): string {
 	return JSON.stringify(settings);
-}
-
-/**
- * The settings after a page is shown again (back/forward restore, tab switch). A hidden page keeps
- * its settings, and so does a change made this session that couldn't be saved (e.g. storage
- * blocked): re-reading storage would silently undo it. Otherwise storage wins, including when it
- * was cleared elsewhere, and also over an unsaved change once storage has changed since that
- * change (another tab wrote: its choice is newer and may be an earlier cutoff).
- */
-export function settingsAfterRefresh(state: {
-	current: Settings | null;
-	stored: Settings | null;
-	unsaved: boolean;
-	storedChanged: boolean;
-	visible: boolean;
-}): Settings | null {
-	return state.visible && (!state.unsaved || state.storedChanged) ? state.stored : state.current;
 }
 
 export function getCutoffGameDate(

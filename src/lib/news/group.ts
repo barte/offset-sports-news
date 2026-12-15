@@ -1,4 +1,5 @@
 import { effectiveTimestamp } from '../core/article-time';
+import { compareStrings } from '../core/compare';
 import type { GameDay } from '../core/cutoff';
 import { todayInTimeZone, type GameDate } from '../core/game-date';
 import { parseInstant } from '../core/instant';
@@ -44,6 +45,6 @@ export function groupByGameDay(
 		else list.push(article);
 	}
 	return [...groups.entries()]
-		.sort(([a], [b]) => (a < b ? 1 : a > b ? -1 : 0))
+		.sort(([a], [b]) => compareStrings(b, a))
 		.map(([gameDate, list]) => ({ gameDate, articles: list }));
 }

@@ -15,8 +15,6 @@ export function isNhlItem(item: FeedItem, rule: NhlRule): boolean {
 			return true;
 		case 'allExceptCategory':
 			return !item.categories.some((c) => rule.categories.includes(c));
-		case 'categoryEquals':
-			return item.categories.includes(rule.category);
 		case 'linkPathContains': {
 			const path = linkPath(item.link);
 			return path !== null && path.includes(rule.text);

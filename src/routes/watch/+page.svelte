@@ -1,95 +1,48 @@
 <script lang="ts">
 	import GamesToWatch from '../../lib/components/GamesToWatch.svelte';
-	import OldCutoffNotice from '../../lib/components/OldCutoffNotice.svelte';
-	import SetCutoffPrompt from '../../lib/components/SetCutoffPrompt.svelte';
+	import CutoffGate from '../../lib/components/CutoffGate.svelte';
 	import UpcomingList from '../../lib/components/UpcomingList.svelte';
-	import type { GameDate } from '../../lib/core/game-date';
-	import {
-		isOlderThanWindow,
-		pickNextDay,
-		selectUpcoming,
-		upcomingDates,
-		watchFileDates
-	} from '../../lib/core/games';
+	import { pickNextDay, selectUpcoming } from '../../lib/core/games';
 	import { getWatchSettings } from '../../lib/core/settings';
 	import { nhl } from '../../lib/leagues/nhl';
 	import { gamesToWatch } from '../../lib/leagues/nhl-race';
-	import type { GamesFile, StandingsSnapshot } from '../../lib/leagues/types';
 	import {
-		parseDateIndex,
-		parseGamesFile,
-		parseStandingsSnapshot
-	} from '../../lib/leagues/validate';
-	import { dataUrl } from '../../lib/news/data-url';
-	import { fetchJson } from '../../lib/news/load';
+		loadWatchData,
+		watchDataFor,
+		type LoadJson,
+		type WatchData
+	} from '../../lib/leagues/page-data';
+	import { dataUrl } from '../../lib/data/data-url';
+	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
-
-	interface Loaded {
-		cutoff: GameDate;
-		nextGameDate: GameDate | null;
-		/** The next game day's file; null when it is unknown, missing or invalid. */
-		nextFile: GamesFile | null;
-		standings: StandingsSnapshot | null;
-		upcomingFiles: GamesFile[];
-		upcomingOk: boolean;
-	}
+	import { createLatestRequest } from '../../lib/latest-request';
+	import { pageTitle } from '../../lib/page-title';
 
 	const settings = getSettingsContext();
 	const cutoffState = getCutoffContext();
-	const tooOld = $derived(
-		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
-	);
 	// Only once the schedule is known: before that the fallback cutoff has no next game day.
 	const nextGameDate = $derived(
 		cutoffState.scheduleDone ? (cutoffState.result?.nextGameDate ?? null) : null
 	);
 
-	let loaded = $state<Loaded | null>(null);
-	let requestCounter = 0;
+	let loaded = $state<WatchData | null>(null);
+	const latest = createLatestRequest();
+	const loadJson: LoadJson = (path) => fetchJson(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
 		const next = nextGameDate;
-		if (cutoff === null || tooOld || !cutoffState.scheduleDone) return;
-		const token = ++requestCounter;
-		void load(token, cutoff, next);
+		if (cutoff === null || cutoffState.tooOld || !cutoffState.scheduleDone) return;
+		const isCurrent = latest.begin();
+		void loadWatchData(nhl.id, cutoff, next, loadJson, isCurrent).then((data) => {
+			if (data !== null && isCurrent()) loaded = data;
+		});
 	});
-
-	async function loadFile(date: GameDate): Promise<GamesFile | null> {
-		return parseGamesFile(await fetchJson<unknown>(dataUrl(`nhl/games/${date}.json`)), date);
-	}
-
-	async function load(token: number, cutoff: GameDate, next: GameDate | null): Promise<void> {
-		const [indexValue, standingsValue] = await Promise.all([
-			fetchJson<unknown>(dataUrl('nhl/games/index.json')),
-			fetchJson<unknown>(dataUrl(`nhl/standings/${cutoff}.json`))
-		]);
-		if (token !== requestCounter) return;
-		const index = parseDateIndex(indexValue);
-		const dates = watchFileDates(index, cutoff, next);
-		const files = await Promise.all(dates.map(loadFile));
-		if (token !== requestCounter) return;
-		const byDate = new Map(dates.map((date, i) => [date, files[i]]));
-		const inRange = upcomingDates(index, cutoff).map((date) => byDate.get(date) ?? null);
-		loaded = {
-			cutoff,
-			nextGameDate: next,
-			nextFile: next === null ? null : (byDate.get(next) ?? null),
-			standings: parseStandingsSnapshot(standingsValue, cutoff),
-			upcomingFiles: inRange.filter((file): file is GamesFile => file !== null),
-			upcomingOk: index !== null && inRange.every((file) => file !== null)
-		};
-	}
 
 	// Nothing is shown until the data was loaded for the current cutoff and next game day.
 	const ready = $derived(
-		loaded !== null &&
-			cutoffState.scheduleDone &&
-			loaded.cutoff === cutoffState.cutoff &&
-			loaded.nextGameDate === nextGameDate
-			? loaded
-			: null
+		watchDataFor(loaded, cutoffState.cutoff, nextGameDate, cutoffState.scheduleDone)
 	);
 	// Derived from the current settings, so changes (also from another tab) apply at once.
 	const picks = $derived(
@@ -108,21 +61,21 @@
 	);
 </script>
 
-{#if cutoffState.cutoff === null}
-	<SetCutoffPrompt />
-{:else if tooOld}
-	<OldCutoffNotice />
-{:else if ready === null || picks === null}
-	<p>Loading games…</p>
-{:else}
-	<GamesToWatch leagueId={nhl.id} day={ready.nextGameDate} result={picks} {followed} />
-	<h2 class="card-head"><span>Upcoming</span></h2>
-	{#if ready.upcomingOk}
-		<UpcomingList leagueId={nhl.id} days={upcoming} />
+<svelte:head><title>{pageTitle('Watch')}</title></svelte:head>
+
+<CutoffGate heading="Watch">
+	{#if ready === null || picks === null}
+		<p>Loading games…</p>
 	{:else}
-		<p>Upcoming games aren't available right now.</p>
+		<GamesToWatch leagueId={nhl.id} day={ready.nextGameDate} result={picks} {followed} />
+		<h2 class="card-head"><span>Upcoming</span></h2>
+		{#if ready.upcomingOk}
+			<UpcomingList leagueId={nhl.id} days={upcoming} />
+		{:else}
+			<p>Upcoming games aren't available right now.</p>
+		{/if}
 	{/if}
-{/if}
+</CutoffGate>
 
 <style>
 	.card-head {

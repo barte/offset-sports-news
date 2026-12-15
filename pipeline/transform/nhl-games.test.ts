@@ -147,4 +147,6 @@ describe('parseNhlGames', () => {
 		const w = week([D, [nhlGame()]]);
 		expect(parseNhlGames([w, w], D, D)).toHaveLength(1);
 	});
+
+	it('rejects an array response', () => expect(parseNhlGames([[]], D, D)).toBeNull());
 });

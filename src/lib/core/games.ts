@@ -1,5 +1,6 @@
-import type { DateIndex, Game, GameEnd, GamesFile, Team } from '../leagues/types';
+import { compareStrings } from './compare';
 import type { Cutoff } from './cutoff';
+import type { DateIndex, Game, GameEnd, GamesFile, Team } from './data-files';
 import { addDays, isGameDate, type GameDate } from './game-date';
 import { parseInstant } from './instant';
 
@@ -43,11 +44,6 @@ export interface UpcomingDay {
 
 function copyTeam(team: Team): Team {
 	return { abbrev: team.abbrev, name: team.name };
-}
-
-/** Game dates are YYYY-MM-DD strings, so string comparison is date comparison. */
-function compareStrings(a: string, b: string): number {
-	return a < b ? -1 : a > b ? 1 : 0;
 }
 
 export function resultsDates(index: DateIndex | null, cutoff: GameDate): GameDate[] {

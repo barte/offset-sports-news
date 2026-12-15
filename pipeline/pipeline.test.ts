@@ -1,8 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
+import type { ScheduleFile } from '../src/lib/core/data-files';
 import { addDays, type GameDate } from '../src/lib/core/game-date';
-import type { ScheduleFile } from '../src/lib/leagues/types';
 import type { Article, NewsIndex } from '../src/lib/news/types';
 import { NHL_TEAM_COUNT } from './transform/nhl-standings';
+import { hasUsableOutput } from './output-guard';
 import { runPipeline, type PipelineDeps } from './pipeline';
 
 vi.mock('./transform/to-article', async (importOriginal) => {
@@ -46,7 +47,7 @@ const PREV_ARTICLE: Article = {
 	firstSeen: '2026-12-02T16:00:00.000Z'
 };
 
-type Mode = true | 'one-week-fails' | 'six-days' | 'bad-json' | 'empty';
+type Mode = boolean | 'one-week-fails';
 
 interface Opts {
 	feeds: Record<string, string | Error>;
@@ -80,12 +81,8 @@ function fakeDeps(opts: Opts): PipelineDeps & { logged: string[] } {
 			if (url.startsWith('https://api-web.nhle.com/v1/schedule/')) {
 				const start = url.split('/').pop()!;
 				const mode = opts.scheduleOk;
-				if (mode === 'one-week-fails' && start === '2026-11-10')
+				if (mode === false || (mode === 'one-week-fails' && start === '2026-11-10'))
 					return Promise.reject(new Error('boom'));
-				if (mode === 'bad-json' && start === '2026-11-10') return Promise.resolve('not json');
-				if (mode === 'empty' && start === '2026-11-10') return Promise.resolve('{"gameWeek":[]}');
-				if (mode === 'six-days' && start === '2026-11-10')
-					return Promise.resolve(weekJson(start, 6));
 				return Promise.resolve(weekJson(start, 7));
 			}
 			for (const [id, value] of Object.entries(opts.feeds)) {
@@ -207,6 +204,32 @@ describe('runPipeline', () => {
 		expect(deps.logged.some((m) => m.includes('yahoo'))).toBe(true);
 	});
 
+	it('counts the feeds that were fetched', async () => {
+		const deps = fakeDeps({
+			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: new Error('boom') },
+			scheduleOk: true
+		});
+		expect((await runPipeline(deps)).fetched.feeds).toBe(1);
+	});
+
+	it('counts nothing fetched when every feed and the schedule fail, even with history', async () => {
+		const out = await runPipeline(
+			fakeDeps({
+				feeds: { dailyfaceoff: new Error('down'), yahoo: new Error('down') },
+				scheduleOk: false,
+				previousSchedule: PREV_SCHEDULE_JSON,
+				previousFiles: {
+					'nhl/news/index.json': JSON.stringify({ generatedAt: 'x', days: ['2026-12-02'] }),
+					'nhl/news/2026-12-02.json': JSON.stringify([PREV_ARTICLE])
+				}
+			})
+		);
+		expect(out.fetched).toEqual({ feeds: 0, schedule: false, standings: 0 });
+		expect(out.files.has('nhl/news/2026-12-02.json')).toBe(true);
+		expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
+		expect(hasUsableOutput(out)).toBe(false);
+	});
+
 	it('continues when converting one source throws and logs it', async () => {
 		const deps = fakeDeps({
 			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: ONE_ITEM_RSS },
@@ -235,16 +258,6 @@ describe('runPipeline', () => {
 		const out = await runPipeline(fakeDeps({ feeds: {}, scheduleOk: 'one-week-fails' }));
 		expect(out.files.has('nhl/schedule.json')).toBe(false);
 	});
-
-	it.each(['six-days', 'bad-json', 'empty'] as const)(
-		'treats a %s week response as a failed schedule',
-		async (mode) => {
-			const deps = fakeDeps({ feeds: {}, scheduleOk: mode, previousSchedule: PREV_SCHEDULE_JSON });
-			const out = await runPipeline(deps);
-			expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
-			expect(deps.logged.some((m) => m.toLowerCase().includes('schedule'))).toBe(true);
-		}
-	);
 
 	it('keeps first-seen snapshots from previous day files', async () => {
 		const first = await runPipeline(
