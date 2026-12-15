@@ -19,6 +19,7 @@
 	import { dataUrl } from '../../lib/data/data-url';
 	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
 	import { pageTitle } from '../../lib/page-title';
 
 	interface Loaded {
@@ -33,21 +34,20 @@
 	);
 
 	let loaded = $state<Loaded | null>(null);
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
 		if (cutoff === null || tooOld) return;
-		const token = ++requestCounter;
-		void load(token, cutoff);
+		void load(latest.begin(), cutoff);
 	});
 
-	async function load(token: number, cutoff: GameDate): Promise<void> {
+	async function load(isCurrent: () => boolean, cutoff: GameDate): Promise<void> {
 		const snapshot = parseStandingsSnapshot(
 			await fetchJson(dataUrl(`nhl/standings/${cutoff}.json`)),
 			cutoff
 		);
-		if (token !== requestCounter) return;
+		if (!isCurrent()) return;
 		loaded = { cutoff, snapshot };
 	}
 

@@ -21,6 +21,7 @@
 	import { dataUrl } from '../../lib/data/data-url';
 	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
 	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
@@ -30,19 +31,17 @@
 	);
 
 	let loaded = $state<ResultsData | null>(null);
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 	const loadJson: LoadJson = (path) => fetchJson(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
 		const wanted = requested;
 		if (cutoff === null || tooOld) return;
-		const token = ++requestCounter;
-		void loadResultsData(nhl.id, cutoff, wanted, loadJson, () => token === requestCounter).then(
-			(data) => {
-				if (data !== null && token === requestCounter) loaded = data;
-			}
-		);
+		const isCurrent = latest.begin();
+		void loadResultsData(nhl.id, cutoff, wanted, loadJson, isCurrent).then((data) => {
+			if (data !== null && isCurrent()) loaded = data;
+		});
 	});
 
 	// Nothing selection-derived is shown until the data matches the current cutoff and query.

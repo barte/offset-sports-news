@@ -17,6 +17,7 @@
 	import { fetchJson } from '../../lib/data/fetch-json';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../../lib/settings/settings-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
 	import { pageTitle } from '../../lib/page-title';
 
 	const settings = getSettingsContext();
@@ -30,19 +31,17 @@
 	);
 
 	let loaded = $state<WatchData | null>(null);
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 	const loadJson: LoadJson = (path) => fetchJson(dataUrl(path));
 
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
 		const next = nextGameDate;
 		if (cutoff === null || tooOld || !cutoffState.scheduleDone) return;
-		const token = ++requestCounter;
-		void loadWatchData(nhl.id, cutoff, next, loadJson, () => token === requestCounter).then(
-			(data) => {
-				if (data !== null && token === requestCounter) loaded = data;
-			}
-		);
+		const isCurrent = latest.begin();
+		void loadWatchData(nhl.id, cutoff, next, loadJson, isCurrent).then((data) => {
+			if (data !== null && isCurrent()) loaded = data;
+		});
 	});
 
 	// Nothing is shown until the data was loaded for the current cutoff and next game day.

@@ -12,6 +12,7 @@
 	import type { Article } from '../../lib/news/types';
 	import { isDayKey } from '../../lib/news/validate';
 	import { getCutoffContext } from '../../lib/settings/cutoff-state.svelte';
+	import { createLatestRequest } from '../../lib/latest-request';
 	import { pageTitle } from '../../lib/page-title';
 
 	const cutoffState = getCutoffContext();
@@ -24,7 +25,7 @@
 
 	let articles = $state<unknown[]>([]);
 	let loadedDay = $state<string | null>(null);
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 
 	const cutoffInstant = $derived(cutoffState.result === null ? null : cutoffState.result.instant);
 	const invalidQuery = $derived(id === null || id === '' || !isDayKey(day));
@@ -43,9 +44,9 @@
 	$effect(() => {
 		if (cutoff === null || !isDayKey(day)) return;
 		const requestedDay = day;
-		const token = ++requestCounter;
+		const isCurrent = latest.begin();
 		void fetchJson(dataUrl(`nhl/news/${requestedDay}.json`)).then((file) => {
-			if (token !== requestCounter) return;
+			if (!isCurrent()) return;
 			articles = Array.isArray(file) ? file : [];
 			loadedDay = requestedDay;
 		});

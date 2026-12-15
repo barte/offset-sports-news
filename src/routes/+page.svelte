@@ -30,6 +30,7 @@
 	import { isArticle, parseNewsIndex } from '../lib/news/validate';
 	import { getCutoffContext } from '../lib/settings/cutoff-state.svelte';
 	import { getSettingsContext } from '../lib/settings/settings-state.svelte';
+	import { createLatestRequest } from '../lib/latest-request';
 	import { pageTitle } from '../lib/page-title';
 
 	const settings = getSettingsContext();
@@ -37,7 +38,7 @@
 
 	let loaded = $state<Article[]>([]);
 	let status = $state<'loading' | 'ready' | 'unavailable'>('loading');
-	let requestCounter = 0;
+	const latest = createLatestRequest();
 
 	const tooOld = $derived(
 		cutoffState.cutoff !== null && isOlderThanWindow(cutoffState.cutoff, cutoffState.today)
@@ -102,14 +103,14 @@
 	$effect(() => {
 		// Wait for the schedule so the list never renders against the looser fallback instant.
 		if (instantMs === null || tooOld || !cutoffState.scheduleDone) return;
-		const token = ++requestCounter;
+		const isCurrent = latest.begin();
 		status = 'loading';
-		void loadNews(token, new Date(instantMs));
+		void loadNews(isCurrent, new Date(instantMs));
 	});
 
-	async function loadNews(token: number, instant: Date): Promise<void> {
+	async function loadNews(isCurrent: () => boolean, instant: Date): Promise<void> {
 		const index = parseNewsIndex(await fetchJson(dataUrl('nhl/news/index.json')));
-		if (token !== requestCounter) return;
+		if (!isCurrent()) return;
 		if (index === null) {
 			loaded = [];
 			status = 'unavailable';
@@ -117,7 +118,7 @@
 		}
 		const days = daysToLoad(index, instant, NEWS_DAYS_TO_LOAD);
 		const files = await Promise.all(days.map((day) => fetchJson(dataUrl(`nhl/news/${day}.json`))));
-		if (token !== requestCounter) return;
+		if (!isCurrent()) return;
 		loaded = files.flatMap((file) => (Array.isArray(file) ? file.filter(isArticle) : []));
 		status = 'ready';
 	}
