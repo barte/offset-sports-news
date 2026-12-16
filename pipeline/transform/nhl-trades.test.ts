@@ -143,6 +143,33 @@ describe('parseTradeSentence', () => {
 		).toBeNull();
 	});
 
+	it('does not split inside parentheses', () => {
+		const result = parseTradeSentence(
+			'Boston Bruins acquire forward A from the Dallas Stars for a 2027 2nd-round pick (conditional, top-10 protected) and forward B.'
+		);
+		expect(result?.sides[1].gets).toEqual([
+			{ text: 'a 2027 2nd-round pick (conditional, top-10 protected)', player: false },
+			{ text: 'forward B', player: true }
+		]);
+		expect(result?.playerCount).toBe(2);
+	});
+
+	it('unbalanced parentheses fall back', () => {
+		expect(
+			parseTradeSentence(
+				'Boston Bruins acquire forward A from the Dallas Stars for a pick (conditional, top-10.'
+			)
+		).toBeNull();
+	});
+
+	it('relative clause falls back', () => {
+		expect(
+			parseTradeSentence(
+				'Boston Bruins acquire forward A from the Dallas Stars for a 2027 3rd-round pick, which becomes a 2nd if Boston makes the playoffs.'
+			)
+		).toBeNull();
+	});
+
 	it('empty item falls back', () => {
 		expect(
 			parseTradeSentence('Boston Bruins acquire forward A, from the Dallas Stars for forward B.')
@@ -175,8 +202,8 @@ describe('parseTradeEntries', () => {
 		expect(result.trades.map((t) => t.id)).toEqual([
 			`2026-12-10|${LINK}`,
 			'2026-12-09|BUF-NYR',
-			'2026-12-08|#0',
-			'2026-12-08|#1'
+			'2026-12-08|#1',
+			'2026-12-08|#0'
 		]);
 		expect(result.trades[0]).toMatchObject({ date: '2026-12-10', text: ONE, playerCount: 2 });
 	});

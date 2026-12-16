@@ -53,16 +53,33 @@ const NON_PLAYER = /\bpicks?\b|\bround\b|future considerations|\bcash\b/i;
 // Clauses the two-sided pattern can't hold, such as retained salary.
 const EXTRA_CLAUSE = /\bretain/i;
 
+// An item opening a clause about the previous one ("which becomes a 2nd if…") isn't an item.
+const CLAUSE_START = /^(?:which|who|that|if|unless|provided)\b/i;
+
+/** Splits on commas and "and", but never inside parentheses. Null on unbalanced parentheses. */
+function splitItems(list: string): string[] | null {
+	const masked = list.replace(/\([^()]*\)/g, (group) => '\u0001'.repeat(group.length));
+	if (/[()]/.test(masked)) return null;
+	const texts: string[] = [];
+	let start = 0;
+	for (const separator of masked.matchAll(new RegExp(ITEM_SEPARATOR, 'g'))) {
+		texts.push(list.slice(start, separator.index));
+		start = separator.index + separator[0].length;
+	}
+	texts.push(list.slice(start));
+	return texts.map((text) => text.trim());
+}
+
 function parseItems(list: string): TradeItem[] | null {
-	const texts = list.split(ITEM_SEPARATOR).map((text) => text.trim());
-	if (texts.some((text) => text === '')) return null;
+	const texts = splitItems(list);
+	if (texts === null || texts.some((text) => text === '' || CLAUSE_START.test(text))) return null;
 	return texts.map((text) => ({ text, player: !NON_PLAYER.test(text) }));
 }
 
 /**
  * Splits "<Team A> acquire(s|d) <items> from the <Team B> (for|in exchange for) <items>." into
  * what each team gets. Null when the sentence doesn't fit that two-team pattern: an unknown team,
- * a third team, an extra clause or an empty item.
+ * a third team, an extra clause, an empty item, a clause about an item or unbalanced parentheses.
  */
 export function parseTradeSentence(
 	sentence: string
@@ -125,15 +142,16 @@ function plainSentence(raw: string): string {
  * with a bold "MONTH D:" label; the sentence runs up to the first "|", and the headline link after
  * it gives the id. July–December dates fall in firstYear, January–June in the year after. Entries
  * with an unknown month or an impossible date are dropped and counted. Repeated ids keep the first.
+ * An entry with neither a link nor parsed teams gets a positional id counted from the bottom of
+ * its date (oldest = #0), since the page inserts new trades above older ones.
  */
 export function parseTradeEntries(
 	body: string,
 	firstYear: number
 ): { trades: ParsedTrade[]; dropped: number } {
 	const parts = body.split(DATE_LABEL);
-	const trades: ParsedTrade[] = [];
-	const seen = new Set<string>();
-	const positionalCount = new Map<string, number>();
+	// An empty id marks an entry that gets a positional id below.
+	const entries: ParsedTrade[] = [];
 	let dropped = 0;
 	// split with two capture groups gives [intro, month, day, segment, month, day, segment, ...].
 	for (let i = 1; i + 2 < parts.length; i += 3) {
@@ -149,25 +167,31 @@ export function parseTradeEntries(
 			(bar === -1 ? null : LINK_URL.exec(segment.slice(bar))) ?? LINK_URL.exec(segment);
 		const text = plainSentence(sentenceRaw);
 		const parsed = parseTradeSentence(text);
-		let id: string;
-		if (linkMatch !== null) {
-			id = `${date}|${linkMatch[1]}`;
-		} else if (parsed !== null) {
-			id = `${date}|${parsed.sides[0].team}-${parsed.sides[1].team}`;
-		} else {
-			const n = positionalCount.get(date) ?? 0;
-			positionalCount.set(date, n + 1);
-			id = `${date}|#${n}`;
-		}
-		if (seen.has(id)) continue;
-		seen.add(id);
-		trades.push({
+		let id = '';
+		if (linkMatch !== null) id = `${date}|${linkMatch[1]}`;
+		else if (parsed !== null) id = `${date}|${parsed.sides[0].team}-${parsed.sides[1].team}`;
+		entries.push({
 			id,
 			date,
 			text,
 			sides: parsed?.sides ?? null,
 			playerCount: parsed?.playerCount ?? null
 		});
+	}
+	const positionalCount = new Map<string, number>();
+	for (let i = entries.length - 1; i >= 0; i--) {
+		const entry = entries[i];
+		if (entry.id !== '') continue;
+		const n = positionalCount.get(entry.date) ?? 0;
+		positionalCount.set(entry.date, n + 1);
+		entry.id = `${entry.date}|#${n}`;
+	}
+	const trades: ParsedTrade[] = [];
+	const seen = new Set<string>();
+	for (const trade of entries) {
+		if (seen.has(trade.id)) continue;
+		seen.add(trade.id);
+		trades.push(trade);
 	}
 	return { trades, dropped };
 }
