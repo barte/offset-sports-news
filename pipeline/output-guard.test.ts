@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { hasUsableOutput, outputDecision } from './output-guard';
 import type { FetchCounts, PipelineOutput } from './pipeline';
 
-const NOTHING: FetchCounts = { feeds: 0, schedule: false, standings: 0 };
+const NOTHING: FetchCounts = { feeds: 0, schedule: false, standings: 0, trades: false };
 
 function output(fetched: Partial<FetchCounts>, keys: string[] = []): PipelineOutput {
 	return {
@@ -22,6 +22,10 @@ describe('hasUsableOutput', () => {
 
 	it('is true when only one standings date was fetched', () => {
 		expect(hasUsableOutput(output({ standings: 1 }))).toBe(true);
+	});
+
+	it('is true when only trades were fetched', () => {
+		expect(hasUsableOutput(output({ trades: true }))).toBe(true);
 	});
 
 	it('is false when nothing was fetched, even with news and schedule files', () => {

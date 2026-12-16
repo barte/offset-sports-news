@@ -4,6 +4,8 @@ import { addDays, type GameDate } from '../src/lib/core/game-date';
 import type { Article, NewsIndex } from '../src/lib/news/types';
 import { NHL_TEAM_COUNT } from './transform/nhl-standings';
 import { hasUsableOutput } from './output-guard';
+import { NHL_TRADE_SEASON } from '../src/lib/leagues/nhl-trades';
+import type { TradesFile } from '../src/lib/trades/types';
 import { runPipeline, type PipelineDeps } from './pipeline';
 
 vi.mock('./transform/to-article', async (importOriginal) => {
@@ -54,6 +56,7 @@ interface Opts {
 	scheduleOk: Mode;
 	previousSchedule?: string;
 	previousFiles?: Record<string, string>;
+	tradesHtml?: string;
 }
 
 function weekJson(start: string, days: number): string {
@@ -78,6 +81,11 @@ function fakeDeps(opts: Opts): PipelineDeps & { logged: string[] } {
 		log: (m) => void logged.push(m),
 		readPrevious: (path) => Promise.resolve(previous[path] ?? null),
 		fetchText: (url) => {
+			if (url === NHL_TRADE_SEASON.url) {
+				return opts.tradesHtml === undefined
+					? Promise.reject(new Error('no trades page'))
+					: Promise.resolve(opts.tradesHtml);
+			}
 			if (url.startsWith('https://api-web.nhle.com/v1/schedule/')) {
 				const start = url.split('/').pop()!;
 				const mode = opts.scheduleOk;
@@ -204,6 +212,28 @@ describe('runPipeline', () => {
 		expect(deps.logged.some((m) => m.includes('yahoo'))).toBe(true);
 	});
 
+	it('writes nhl/trades.json and counts trades as fetched', async () => {
+		const body =
+			'*Intro.***DECEMBER 10:** Buffalo Sabres acquire forward A from the New York Rangers for forward B. | **[Headline](https://www.nhl.com/news/a)**';
+		const tradesHtml = `<script type="application/ld&#x2B;json">${JSON.stringify({
+			'@type': 'NewsArticle',
+			articleBody: body
+		})}</script>`;
+		const out = await runPipeline(
+			fakeDeps({ feeds: { dailyfaceoff: new Error('down') }, scheduleOk: false, tradesHtml })
+		);
+		expect(out.fetched.trades).toBe(true);
+		const file = JSON.parse(out.files.get('nhl/trades.json')!) as TradesFile;
+		expect(file.trades.map((t) => t.id)).toEqual(['2026-12-10|https://www.nhl.com/news/a']);
+		expect(hasUsableOutput(out)).toBe(true);
+	});
+
+	it('writes no trades file when the trades page fails without history', async () => {
+		const out = await runPipeline(fakeDeps({ feeds: {}, scheduleOk: true }));
+		expect(out.fetched.trades).toBe(false);
+		expect(out.files.has('nhl/trades.json')).toBe(false);
+	});
+
 	it('counts the feeds that were fetched', async () => {
 		const deps = fakeDeps({
 			feeds: { dailyfaceoff: ONE_ITEM_RSS, yahoo: new Error('boom') },
@@ -224,7 +254,7 @@ describe('runPipeline', () => {
 				}
 			})
 		);
-		expect(out.fetched).toEqual({ feeds: 0, schedule: false, standings: 0 });
+		expect(out.fetched).toEqual({ feeds: 0, schedule: false, standings: 0, trades: false });
 		expect(out.files.has('nhl/news/2026-12-02.json')).toBe(true);
 		expect(out.files.get('nhl/schedule.json')).toBe(PREV_SCHEDULE_JSON);
 		expect(hasUsableOutput(out)).toBe(false);
