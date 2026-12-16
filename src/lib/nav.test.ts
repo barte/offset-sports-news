@@ -34,6 +34,7 @@ describe('NAV_ITEMS', () => {
 			'Results',
 			'Watch',
 			'Standings',
+			'Trades',
 			'Settings'
 		]);
 		expect(NAV_ITEMS.find((item) => item.label === 'Watch')).toEqual({
@@ -41,5 +42,22 @@ describe('NAV_ITEMS', () => {
 			label: 'Watch',
 			icon: 'watch'
 		});
+	});
+
+	it('puts Trades between Standings and Settings', () => {
+		expect(NAV_ITEMS.map((item) => item.path)).toEqual([
+			'/',
+			'/results',
+			'/watch',
+			'/standings',
+			'/trades',
+			'/settings'
+		]);
+		expect(NAV_ITEMS.find((item) => item.path === '/trades')).toEqual({
+			path: '/trades',
+			label: 'Trades',
+			icon: 'trades'
+		});
+		expect(isCurrentPath('/trades', '/trades', '/')).toBe(true);
 	});
 });

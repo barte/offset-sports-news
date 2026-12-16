@@ -29,6 +29,9 @@
 	{:else if name === 'standings'}
 		<path d="M4 6h2M4 12h2M4 18h2" />
 		<path d="M9 6h11M9 12h11M9 18h11" />
+	{:else if name === 'trades'}
+		<path d="M4 8h15l-3.5-3.5" />
+		<path d="M20 16H5l3.5 3.5" />
 	{:else}
 		<path d="M4 7h10M18 7h2M4 17h2M10 17h10" />
 		<circle cx="16" cy="7" r="2" />

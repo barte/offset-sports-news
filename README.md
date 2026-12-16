@@ -1,6 +1,6 @@
 # Offset Sports News
 
-A spoiler-safe sports news site for fans who watch games on demand. Pick the last game day you have watched, and the site shows only news, game results and standings from before that point. The NHL comes first.
+A spoiler-safe sports news site for fans who watch games on demand. Pick the last game day you have watched, and the site shows only news, game results, standings and trades from before that point. The NHL comes first.
 
 Live site: https://barte.github.io/offset-sports-news/
 
@@ -36,13 +36,14 @@ npm run pipeline -- --out=<dir>                 # where to write (default static
 npm run pipeline -- --always-publish            # republish the previous data even when nothing new was fetched
 ```
 
-- **Sources:** the RSS feeds listed in `src/lib/news/sources.ts` and the NHL schedule and standings APIs (`api-web.nhle.com`). Only the pipeline calls them, never the browser.
+- **Sources:** the RSS feeds listed in `src/lib/news/sources.ts`, the NHL schedule and standings APIs (`api-web.nhle.com`) and NHL.com's season trade list. Only the pipeline calls them, never the browser.
 - **Previous state:** each run reads the previously deployed data from the live site (`--previous` defaults to `static/data`), keeps the first version it saw of each article, and drops articles older than 30 days.
 - **League data:** the NHL schedule is written to `static/data/nhl/schedule.json`. Game results are written to `nhl/games/<YYYY-MM-DD>.json` and standings to `nhl/standings/<YYYY-MM-DD>.json`, one file per game date (results) or calendar day (standings). The games and the standings each have an `index.json` that lists their dates (`schedule.json` has none). The data covers the last 30 days. The schedule and the games files also run 7 days ahead, for the Upcoming list.
+- **Trades:** written to `nhl/trades.json`, parsed from NHL.com's season trade list. The first version of each trade is kept; if the page can't be fetched, the previous file is kept. The season's page URL, trade deadline and holiday freeze live in `src/lib/leagues/nhl-trades.ts` and are updated by hand once a year.
 - **Team logos:** downloaded from the NHL by the pipeline and served from this site, as `nhl/logos/<ABBREV>-light.svg` and `-dark.svg`. A valid copy from the previous run is reused, never refetched. They are trademarks of the NHL and its teams, shown only to identify teams on this non-commercial site.
 - **Reuse limit:** the schedule and game files are reused from the previous run only while they are less than 24 hours old. Standings for a past day are treated as final, and not fetched again, once they were fetched after the next game day had started.
 - **Article text is never committed.** `static/data/` is gitignored. The text exists only in the deployed site output, in a 30-day rolling window.
-- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes, on every push to `main` and on manual runs, then builds and deploys. If the previous data can't be read, the job fails and the live site stays as it is. If nothing new was fetched (every feed, the schedule and the standings failed), a scheduled run fails the same way, while a push to `main` or a manual run republishes the previous data (`--always-publish`), so a fix can still deploy during an outage.
+- **Schedule:** the Deploy workflow runs the pipeline every 30 minutes, on every push to `main` and on manual runs, then builds and deploys. If the previous data can't be read, the job fails and the live site stays as it is. If nothing new was fetched (every feed, the schedule, the standings and the trade list failed), a scheduled run fails the same way, while a push to `main` or a manual run republishes the previous data (`--always-publish`), so a fix can still deploy during an outage.
 - GitHub disables scheduled workflows after 60 days without repository activity. If the site stops updating, re-enable the workflow in the Actions tab.
 
 ## License
