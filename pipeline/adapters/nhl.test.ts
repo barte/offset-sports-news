@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { GameDate } from '../../src/lib/core/game-date';
 import { NHL_TEAM_COUNT } from '../transform/nhl-standings';
+import { NHL_TRADE_SEASON } from '../../src/lib/leagues/nhl-trades';
 import { createNhlAdapter } from './nhl';
 
 const FROM = '2026-12-01' as GameDate;
@@ -194,6 +195,45 @@ describe('createNhlAdapter never rejects', () => {
 		});
 		await expect(adapter.fetchSchedule(FROM, TO)).resolves.toBeNull();
 		await expect(adapter.fetchStandings(FROM)).resolves.toBeNull();
+		await expect(adapter.fetchTrades()).resolves.toBeNull();
+	});
+});
+
+describe('fetchTrades', () => {
+	const URL = NHL_TRADE_SEASON.url;
+	const page = (body: string): string =>
+		`<script type="application/ld&#x2B;json">${JSON.stringify({ '@type': 'NewsArticle', articleBody: body })}</script>`;
+	const LINE =
+		'**DECEMBER 10:** Buffalo Sabres acquire forward A from the New York Rangers for forward B.';
+
+	it("parses the season's trade list", async () => {
+		const { adapter, urls } = setup({ [URL]: page(`*Intro.*${LINE}**SMARCH 1:** odd`) });
+		const trades = await adapter.fetchTrades();
+		expect(urls).toEqual([URL]);
+		expect(trades?.map((t) => t.id)).toEqual(['2026-12-10|BUF-NYR']);
+	});
+
+	it('logs dropped entries', async () => {
+		const { adapter, logs } = setup({ [URL]: page(`*Intro.*${LINE}**SMARCH 1:** odd`) });
+		await adapter.fetchTrades();
+		expect(logs.join('\n')).toMatch(/dropped 1/);
+	});
+
+	it('returns null and logs when the fetch fails', async () => {
+		const { adapter, logs } = setup({ [URL]: new Error('boom') });
+		expect(await adapter.fetchTrades()).toBeNull();
+		expect(logs.join('\n')).toMatch(/trades.*boom/);
+	});
+
+	it('returns null without an article body', async () => {
+		const { adapter, logs } = setup({ [URL]: '<p>changed layout</p>' });
+		expect(await adapter.fetchTrades()).toBeNull();
+		expect(logs.join('\n')).toMatch(/trades/);
+	});
+
+	it('returns null when no trades parse', async () => {
+		const { adapter } = setup({ [URL]: page('*Intro, no trades yet.*') });
+		expect(await adapter.fetchTrades()).toBeNull();
 	});
 });
 

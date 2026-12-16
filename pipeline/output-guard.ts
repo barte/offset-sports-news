@@ -1,13 +1,13 @@
 import type { PipelineOutput } from './pipeline';
 
 /**
- * False when nothing new was fetched this run: every news feed, the schedule and every standings
- * date failed. Then nothing is written, even if previous data could be republished, so the run
+ * False when nothing new was fetched this run: every news feed, the schedule, every standings
+ * date and the trade list failed. Then nothing is written, even if previous data could be republished, so the run
  * fails visibly and the live site keeps its last complete data.
  */
 export function hasUsableOutput(output: PipelineOutput): boolean {
-	const { feeds, schedule, standings } = output.fetched;
-	return feeds > 0 || schedule || standings > 0;
+	const { feeds, schedule, standings, trades } = output.fetched;
+	return feeds > 0 || schedule || standings > 0 || trades;
 }
 
 export type OutputDecision = 'write' | 'republish' | 'stop';

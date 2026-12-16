@@ -1,11 +1,14 @@
 import { addDays, type GameDate } from '../../src/lib/core/game-date';
 import { nhl } from '../../src/lib/leagues/nhl';
+import { NHL_TRADE_SEASON } from '../../src/lib/leagues/nhl-trades';
 import { isTeamAbbrev, type LogoVariant } from '../../src/lib/leagues/logos';
 import type { StandingsSnapshot } from '../../src/lib/leagues/types';
+import type { ParsedTrade } from '../../src/lib/trades/types';
 import { errorMessage, tryParse } from '../helpers';
 import { isSvgLogo } from '../transform/logo';
 import { parseNhlGames } from '../transform/nhl-games';
 import { parseNhlStandings } from '../transform/nhl-standings';
+import { extractArticleBody, parseTradeEntries } from '../transform/nhl-trades';
 import { buildGameDays } from '../transform/schedule';
 import type { LeagueAdapter, LeagueSchedule } from './league';
 
@@ -108,5 +111,34 @@ export function createNhlAdapter(deps: NhlAdapterDeps): LeagueAdapter {
 		}
 	}
 
-	return { league: nhl, fetchSchedule, fetchStandings, fetchLogo };
+	async function fetchTrades(): Promise<ParsedTrade[] | null> {
+		try {
+			let html: string;
+			try {
+				html = await deps.fetchText(NHL_TRADE_SEASON.url);
+			} catch (error) {
+				deps.log(`trades: fetch failed (${errorMessage(error)})`);
+				return null;
+			}
+			const body = extractArticleBody(html);
+			if (body === null) {
+				deps.log('trades: no article body on the trade list page');
+				return null;
+			}
+			const { trades, dropped } = parseTradeEntries(body, NHL_TRADE_SEASON.firstYear);
+			if (dropped > 0) deps.log(`trades: dropped ${dropped} entries with an unreadable date`);
+			if (trades.length === 0) {
+				deps.log('trades: no trade lines on the trade list page');
+				return null;
+			}
+			const unsplit = trades.filter((trade) => trade.sides === null).length;
+			if (unsplit > 0) deps.log(`trades: ${unsplit} lines kept as plain text`);
+			return trades;
+		} catch (error) {
+			deps.log(`trades: failed (${errorMessage(error)})`);
+			return null;
+		}
+	}
+
+	return { league: nhl, fetchSchedule, fetchStandings, fetchLogo, fetchTrades };
 }

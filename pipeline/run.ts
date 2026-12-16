@@ -28,7 +28,9 @@ async function main(): Promise<void> {
 	});
 	const decision = outputDecision(output, flag('always-publish'));
 	if (decision === 'stop') {
-		log('nothing new was fetched (every feed, the schedule and standings failed), writing nothing');
+		log(
+			'nothing new was fetched (every feed, the schedule, standings and trades failed), writing nothing'
+		);
 		process.exitCode = 1;
 		return;
 	}
