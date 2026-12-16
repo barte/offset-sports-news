@@ -18,7 +18,7 @@ Full design: `docs/superpowers/specs/2026-12-03-offset-sports-news-design.md`. I
 - **SvelteKit with `adapter-static`.** The owner knows SvelteKit, and its static builds fit GitHub Pages. The output is a single-page app with no server.
 - **GitHub Pages** for hosting. It's free, there's no server to run, and the URL is public.
 - **GitHub Actions** runs the data pipeline, builds the site and deploys it on a schedule (~every 30 min), on every push to `main` and on manual runs (`deploy.yml`). Up-to-the-minute data isn't needed: everything a user is allowed to see is already hours old. `ci.yml` runs lint, type check, tests and build on pull requests into `main` and `develop` (the required `ci` check).
-- **Data sources:** RSS feeds (some include full article text) and the unofficial NHL API at `api-web.nhle.com` (schedule, standings by date). The NHL API sends no CORS headers, so only the pipeline calls it, never the browser.
+- **Data sources:** RSS feeds (some include full article text), the unofficial NHL API at `api-web.nhle.com` (schedule, standings by date) and NHL.com's season trade-list article (trades). The NHL API sends no CORS headers, so only the pipeline calls it, never the browser.
 - **No database, no accounts.** User settings live in the browser's `localStorage`. This is safe across devices: a device with an older cutoff shows less, never more.
 - **Vitest** for tests. **npm** as the package manager.
 
@@ -48,10 +48,11 @@ Browser: loads JSON (lib/data) → validates → core filters by the user's cuto
 - **How the cutoff works.** The user picks a game date D. The cutoff instant is the first game start (`firstStartUTC` in the schedule's game days) of the next game date that has games. Content is visible only if its timestamp is strictly before that instant. If no later game is known, or that start is missing, invalid or later than the next game date + 1 at 12:00 UTC, fall back to D+1 at 12:00 UTC. An invalid D throws (fails closed).
 - **An article's timestamp** is `max(published, updated, firstSeen)` (`core/article-time.ts`). When there's no reliable timestamp, hide the article. The pipeline keeps the first version of each article it sees and ignores later edits (`pipeline/transform/merge.ts`), because sites add final scores to previews after publishing.
 - **All external network I/O lives in pipeline adapters** (`pipeline/adapters/`). The browser only loads the site's own generated JSON, through `src/lib/data/` (`dataUrl`, `fetchJson`). `localStorage` is touched only in `src/lib/settings/storage.ts`. `core/` never fetches data, reads files or touches `localStorage`.
-- **League boundary.** A league is a `LeagueConfig` (`src/lib/leagues/`: id, name, time zone, season length) plus an adapter implementing `LeagueAdapter` (`pipeline/adapters/league.ts`: `fetchSchedule` for game days and games/results, `fetchStandings`, `fetchLogo`). The NHL is the only implementation for now (`pipeline/adapters/nhl.ts`). The pipeline reaches a league only through `LeagueAdapter`, from `pipeline/league-data.ts`. League-specific code stays in the adapter, its pure parsers (`pipeline/transform/nhl-*.ts`) and the league's files in `src/lib/leagues/` (`nhl.ts`, `nhl-*.ts`). News sources are listed per league in `src/lib/news/sources.ts` (`NHL_SOURCES`).
+- **League boundary.** A league is a `LeagueConfig` (`src/lib/leagues/`: id, name, time zone, season length) plus an adapter implementing `LeagueAdapter` (`pipeline/adapters/league.ts`: `fetchSchedule` for game days and games/results, `fetchStandings`, `fetchLogo`, `fetchTrades`). The NHL is the only implementation for now (`pipeline/adapters/nhl.ts`). The pipeline reaches a league only through `LeagueAdapter`, from `pipeline/league-data.ts` and `pipeline/trades-data.ts`. League-specific code stays in the adapter, its pure parsers (`pipeline/transform/nhl-*.ts`) and the league's files in `src/lib/leagues/` (`nhl.ts`, `nhl-*.ts`). News sources are listed per league in `src/lib/news/sources.ts` (`NHL_SOURCES`).
+- **Trades.** The pipeline parses NHL.com's season trade list (`transform/nhl-trades.ts`) into `nhl/trades.json`, keeping the first version of each trade (`transform/trades-merge.ts`); a failed fetch republishes the previous file. A trade dated X is visible once the start of X+1 in the league's time zone is before the cutoff (`core/trade-time.ts`, `trades/select.ts`). The window status comes from the game day, never today's date, and never names a reopening date after the deadline (`trades/window.ts`). `NHL_TRADE_SEASON` (`leagues/nhl-trades.ts`: page URL, window opening, deadline, holiday freeze) is updated by hand once a year.
 - **Feed HTML is untrusted.** Sanitize it in the pipeline with an allowlist before writing any JSON (`transform/sanitize.ts`; logos as allowlisted SVG in `transform/logo.ts`). Never render unsanitized HTML in the browser.
 - **State between pipeline runs** is read back from the previously deployed data on the live site. Article data is never committed to git. A read error on the previous data stops the run; it never deploys without history.
-- **A run that fetched nothing new writes nothing.** When every feed, the schedule and every standings date failed, `pipeline/output-guard.ts` stops the run (exit 1), so the live site keeps its last data. With `--always-publish` (pushes to `main` and manual runs) it republishes the previous data instead, so a hotfix still deploys during an outage.
+- **A run that fetched nothing new writes nothing.** When every feed, the schedule, every standings date and the trade list failed, `pipeline/output-guard.ts` stops the run (exit 1), so the live site keeps its last data. With `--always-publish` (pushes to `main` and manual runs) it republishes the previous data instead, so a hotfix still deploys during an outage.
 - **Data pages gate through `CutoffGate`.** It's the one place a page decides what to show: only the set-cutoff prompt without a cutoff, only the old-cutoff notice when the cutoff is older than the data window, otherwise the content. Pages load data with `latest-request.ts`, so only the latest request's result is kept.
 - No global mutable state. Pass configuration in as arguments. Functions do one thing.
 - Every external call has explicit error handling. If one source fails, log it and continue with the others. Never let a failure produce unfiltered output.
@@ -110,20 +111,22 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   │   ├── data/             # Browser loading of the site's own JSON (dataUrl, fetchJson)
 │   │   ├── settings/         # localStorage access and the Svelte state for settings, cutoff and theme
 │   │   ├── news/             # News types, sources (NHL_SOURCES), validation, selection, grouping, paging
-│   │   ├── leagues/          # LeagueConfig + types, NHL config/teams/wild card/race, standings views, validation, page data loading
+│   │   ├── trades/           # Trade types, validation, cutoff selection, trade window status
+│   │   ├── leagues/          # LeagueConfig + types, NHL config/teams/trade season/wild card/race, standings views, validation, page data loading
 │   │   ├── components/       # Svelte components (CutoffGate wraps every data page)
 │   │   ├── styles/, assets/  # Global CSS, font, favicon, hero photo
 │   │   └── *.ts              # Small UI helpers: format, nav, page-title, contrast, latest-request
-│   └── routes/               # News (/), article, results, watch, standings, settings
+│   └── routes/               # News (/), article, results, watch, standings, trades, settings
 ├── pipeline/
 │   ├── adapters/             # All network and file I/O
-│   │   ├── league.ts         # LeagueAdapter interface (schedule + games, standings, logos)
+│   │   ├── league.ts         # LeagueAdapter interface (schedule + games, standings, logos, trades)
 │   │   ├── nhl.ts            # NHL implementation of LeagueAdapter
 │   │   ├── http.ts           # fetchText for feeds and the NHL API
 │   │   └── files.ts          # Previous-data readers (dir or URL) and the atomic output write
 │   ├── transform/            # Pure: parse, classify, sanitize, merge, NHL parsers, logos, freshness
-│   ├── pipeline.ts           # runPipeline: news + league data → output files and fetch counts
+│   ├── pipeline.ts           # runPipeline: news + league data + trades → output files and fetch counts
 │   ├── league-data.ts        # Builds league files (schedule, games, standings, logos) via LeagueAdapter
+│   ├── trades-data.ts        # Builds the trades file (fetch, merge with the previous file) via LeagueAdapter
 │   ├── output-guard.ts       # Write, republish or stop, from the fetch counts
 │   ├── failure-limit.ts      # Stops a fetch loop after failures in a row
 │   ├── helpers.ts            # tryParse, errorMessage

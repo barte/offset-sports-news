@@ -86,6 +86,7 @@ function fakeAdapter(opts: {
 			return Promise.resolve(opts.logo ? opts.logo(abbrev, variant) : SVG);
 		},
 		fetchSchedule: () => Promise.resolve(opts.schedule),
+		fetchTrades: () => Promise.resolve(null),
 		fetchStandings: (date) => {
 			standingsCalls.push(date);
 			return Promise.resolve(opts.standings ? opts.standings(date) : snapshot(date));

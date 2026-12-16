@@ -7,6 +7,7 @@ import {
 	formatGameTime,
 	formatPointPct,
 	formatShortGameDate,
+	formatWeekdayShortDate,
 	formatSigned,
 	resultStatusLabel
 } from './format';
@@ -107,6 +108,13 @@ describe('formatShortGameDate', () => {
 		['2027-01-01', 'Jan 1'],
 		['2026-12-31', 'Dec 31']
 	] as const)('%s → %s', (d, e) => expect(formatShortGameDate(d as GameDate)).toBe(e));
+});
+
+describe('formatWeekdayShortDate', () => {
+	it.each([
+		['2027-03-01', 'Mon, Mar 1'],
+		['2026-12-19', 'Sat, Dec 19']
+	] as const)('%s → %s', (d, e) => expect(formatWeekdayShortDate(d as GameDate)).toBe(e));
 });
 
 describe('resultStatusLabel', () => {

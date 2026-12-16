@@ -4,6 +4,7 @@ import type { Article, NewsSource } from '../src/lib/news/types';
 import { isArticle, isDayKey, parseNewsIndex } from '../src/lib/news/validate';
 import { createNhlAdapter } from './adapters/nhl';
 import { buildLeagueFiles } from './league-data';
+import { buildTradesFile } from './trades-data';
 import { errorMessage, tryParse } from './helpers';
 import { keepListedSources } from './transform/listed-sources';
 import { parseFeed, type FeedItem } from './transform/parse-feed';
@@ -27,6 +28,8 @@ export interface FetchCounts {
 	schedule: boolean;
 	/** Standings dates fetched successfully. */
 	standings: number;
+	/** The trade list was fetched and parsed. */
+	trades: boolean;
 }
 
 export interface PipelineOutput {
@@ -135,14 +138,18 @@ export async function runPipeline(deps: PipelineDeps): Promise<PipelineOutput> {
 	for (const day of days) files.set(`nhl/news/${day}.json`, JSON.stringify(byDay.get(day)));
 	files.set(INDEX_PATH, JSON.stringify({ generatedAt: nowIso, days }));
 
-	const league = await buildLeagueFiles(createNhlAdapter(deps), deps, now);
+	const adapter = createNhlAdapter(deps);
+	const league = await buildLeagueFiles(adapter, deps, now);
 	for (const [path, text] of league.files) files.set(path, text);
+	const trades = await buildTradesFile(adapter, deps, now);
+	if (trades.text !== null) files.set(`${adapter.league.id}/trades.json`, trades.text);
 	return {
 		files,
 		fetched: {
 			feeds: feeds.length,
 			schedule: league.scheduleFetched,
-			standings: league.standingsFetched
+			standings: league.standingsFetched,
+			trades: trades.fetched
 		}
 	};
 }
