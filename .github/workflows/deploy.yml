@@ -4,7 +4,9 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: '*/30 * * * *'
+    # Every 30 minutes, off the full and half hour: GitHub delays or drops
+    # scheduled runs at its busiest minutes (:00 and :30).
+    - cron: '7,37 * * * *'
   workflow_dispatch:
 
 permissions:
