@@ -154,6 +154,10 @@
 	.items li::marker {
 		color: var(--color-muted);
 	}
+	/* Items keep NHL.com's wording; only the first letter is raised, so every line starts alike. */
+	.items li::first-letter {
+		text-transform: uppercase;
+	}
 	.text {
 		margin: 0;
 		overflow-wrap: anywhere;
