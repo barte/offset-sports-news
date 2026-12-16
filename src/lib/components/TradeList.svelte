@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { Team } from '../core/data-files';
 	import { formatShortGameDate } from '../format';
-	import { isBlockbuster } from '../trades/select';
+	import { blockbusterBadge } from '../trades/select';
 	import type { Trade } from '../trades/types';
 	import TeamLogo from './TeamLogo.svelte';
 
@@ -22,6 +22,7 @@
 			<div class="date">{formatShortGameDate(trade.date)}</div>
 			<div class="body">
 				{#if trade.sides !== null}
+					{@const badge = blockbusterBadge(trade)}
 					<div class="head">
 						<h3>
 							<span class="team">
@@ -34,15 +35,21 @@
 								{teamName(trade.sides[1].team)}
 							</span>
 						</h3>
-						{#if isBlockbuster(trade)}
-							<span class="badge">★ {trade.playerCount} players</span>
+						{#if badge !== null}
+							<span class="badge">{badge}</span>
 						{/if}
 					</div>
 					<dl>
-						{#each trade.sides as side (side.team)}
+						{#each trade.sides as side, i (i)}
 							<div class="side">
 								<dt>{side.team} gets</dt>
-								<dd>{side.gets.map((item) => item.text).join(', ')}</dd>
+								<dd>
+									<ul class="items">
+										{#each side.gets as item, j (j)}
+											<li>{item.text}</li>
+										{/each}
+									</ul>
+								</dd>
 							</div>
 						{/each}
 					</dl>
@@ -120,12 +127,12 @@
 	dl {
 		margin: var(--space-2) 0 0;
 		display: grid;
-		gap: var(--space-1);
-	}
-	.side {
-		display: grid;
 		grid-template-columns: auto 1fr;
-		gap: var(--space-2);
+		gap: var(--space-1) var(--space-2);
+	}
+	/* Both sides share the dl's columns, so their lists line up. */
+	.side {
+		display: contents;
 	}
 	dt {
 		font-weight: 700;
@@ -133,7 +140,19 @@
 	}
 	dd {
 		margin: 0;
+		min-width: 0;
+	}
+	.items {
+		margin: 0;
+		padding-left: 1.1em;
+		list-style: disc;
 		overflow-wrap: anywhere;
+	}
+	.items li + li {
+		margin-top: 2px;
+	}
+	.items li::marker {
+		color: var(--color-muted);
 	}
 	.text {
 		margin: 0;
