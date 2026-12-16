@@ -17,6 +17,13 @@ const shortFormatter = new Intl.DateTimeFormat('en-US', {
 	timeZone: 'UTC'
 });
 
+const weekdayShortFormatter = new Intl.DateTimeFormat('en-US', {
+	weekday: 'short',
+	month: 'short',
+	day: 'numeric',
+	timeZone: 'UTC'
+});
+
 // 24-hour clock with 00 (not 24) for the midnight hour, e.g. "00:05", "19:00".
 const CLOCK_24H = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } as const;
 
@@ -48,6 +55,11 @@ export function formatGameDate(date: GameDate): string {
 /** Formats a game date such as 2026-12-09 as "Dec 9". */
 export function formatShortGameDate(date: GameDate): string {
 	return shortFormatter.format(new Date(`${date}T00:00:00Z`));
+}
+
+/** Formats a game date such as 2027-03-01 as "Mon, Mar 1". */
+export function formatWeekdayShortDate(date: GameDate): string {
+	return weekdayShortFormatter.format(new Date(`${date}T00:00:00Z`));
 }
 
 /** Formats a point percentage such as 0.6724 as ".672" (1 as "1.000"); '' if not finite. */
