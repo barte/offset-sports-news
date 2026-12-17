@@ -5,7 +5,7 @@
 	import type { NewsGroup } from '../news/group';
 	import SourceName from './SourceName.svelte';
 
-	let { groups, page = 1 }: { groups: readonly NewsGroup[]; page?: number } = $props();
+	let { groups }: { groups: readonly NewsGroup[] } = $props();
 </script>
 
 {#if groups.length === 0}
@@ -17,7 +17,7 @@
 			<ul class="card">
 				{#each group.articles as article (article.id)}
 					<li>
-						<a class="title" href={resolve(`article/?${articleQuery(article, page)}`)}>
+						<a class="title" href={resolve(`article/?${articleQuery(article, group.gameDate)}`)}>
 							{article.title}
 						</a>
 						<div class="meta">

@@ -60,7 +60,8 @@ describe('pickNewsDay', () => {
 		'2026-12-15T00:00:00Z',
 		'3'
 	])('shows the newest day for %j', (requested) =>
-		expect(pickNewsDay(GROUPS, requested)?.group).toBe(G16));
+		expect(pickNewsDay(GROUPS, requested)?.group).toBe(G16)
+	);
 	it('returns null without days', () => expect(pickNewsDay([], '2026-12-15')).toBeNull());
 	it('has no neighbours for a single day', () =>
 		expect(pickNewsDay([G15], null)).toEqual({ group: G15, earlier: null, later: null }));
