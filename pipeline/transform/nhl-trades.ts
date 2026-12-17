@@ -137,19 +137,20 @@ function plainSentence(raw: string): string {
 	return text.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
 }
 
-// A cut right after a lone capital initial ("J." or "J.J.") would split a name.
-const ENDS_IN_INITIAL = /(?:^|[\s.])\p{Lu}\.$/u;
+// A "." that can't end a trade sentence: after a lone capital initial ("J." or "J.J.") or "St."
+// (St. Ivany), or a decimal point ($1.5 million). "Jr." and "Sr." can end one, so they're allowed.
+const ENDS_IN_ABBREVIATION = /(?:(?:^|[\s.])\p{Lu}|\bSt)\.$/u;
 
 /**
- * The shortest piece of the sentence, ending at a ".", that parses as a two-team trade and doesn't
- * end in a lone initial. Null when there's none, so the caller can leave the entry out.
+ * The shortest piece of the sentence, ending at a "." that can end a sentence, that parses as a
+ * two-team trade. Null when there's none, so the caller can leave the entry out.
  */
 function cutFinalSentence(
 	sentence: string
 ): { text: string; parsed: NonNullable<ReturnType<typeof parseTradeSentence>> } | null {
 	for (let end = sentence.indexOf('.'); end !== -1; end = sentence.indexOf('.', end + 1)) {
 		const text = sentence.slice(0, end + 1);
-		if (ENDS_IN_INITIAL.test(text)) continue;
+		if (ENDS_IN_ABBREVIATION.test(text) || /\d/.test(sentence.charAt(end + 1))) continue;
 		const parsed = parseTradeSentence(text);
 		if (parsed !== null) return { text, parsed };
 	}
@@ -165,8 +166,8 @@ function cutFinalSentence(
  * its date (oldest = #0), since the page inserts new trades above older ones.
  *
  * The final entry without a "|" runs to the end of the body, so it could carry text after the
- * list. It's cut after the first "." that ends a clean two-team trade; when there's none, it's
- * left out and unclearEnd is true.
+ * list. It's cut after the first "." that ends a clean two-team trade, never inside an initial,
+ * "St." or a decimal number; when there's none, it's left out and unclearEnd is true.
  */
 export function parseTradeEntries(
 	body: string,

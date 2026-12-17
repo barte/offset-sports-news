@@ -307,6 +307,31 @@ describe('parseTradeEntries', () => {
 			expect(r.trades.map((t) => t.text)).toEqual([s]);
 		});
 
+		it('keeps a player name with St. whole', () => {
+			const s =
+				'Buffalo Sabres acquire forward Bo Smith from the Washington Capitals for defenseman Jack St. Ivany.';
+			const r = parseTradeEntries(
+				body(entry('JULY 1', `${s} This list is updated daily.`, null)),
+				2026
+			);
+			expect(r.trades.map((t) => t.text)).toEqual([s]);
+		});
+
+		it('keeps items after a St. name', () => {
+			const s =
+				'Buffalo Sabres acquire forward Bo Smith from the Washington Capitals for defenseman Jack St. Ivany and a 7th-round pick in the 2027 NHL Draft.';
+			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
+			expect(r.trades.map((t) => t.text)).toEqual([s]);
+			expect(r.trades[0].sides?.[1].gets).toHaveLength(2);
+		});
+
+		it('keeps an amount with a decimal point whole', () => {
+			const s =
+				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones and $1.5 million in cash.';
+			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
+			expect(r.trades.map((t) => t.text)).toEqual([s]);
+		});
+
 		it('drops it when no clean trade can be cut', () => {
 			const r = parseTradeEntries(
 				body(
