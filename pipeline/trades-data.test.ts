@@ -57,6 +57,24 @@ describe('buildTradesFile', () => {
 		});
 	});
 
+	it('logs removed trades by id', async () => {
+		const d = deps({ [PATH]: previousFile([stored('x'), stored('a'), stored('y')]) });
+		await buildTradesFile(adapter([parsed('a')]), d, NOW);
+		expect(d.logged).toContain('trades: removed 2 no longer on the page: x, y');
+	});
+
+	it('no removed line when nothing was removed', async () => {
+		const d = deps({ [PATH]: previousFile([stored('a')]) });
+		await buildTradesFile(adapter([parsed('a')]), d, NOW);
+		expect(d.logged.some((m) => m.includes('removed'))).toBe(false);
+	});
+
+	it('no removed line when the fetch failed', async () => {
+		const d = deps({ [PATH]: previousFile([stored('a')]) });
+		await buildTradesFile(adapter(null), d, NOW);
+		expect(d.logged.some((m) => m.includes('removed'))).toBe(false);
+	});
+
 	it('failed fetch republishes previous', async () => {
 		const d = deps({ [PATH]: previousFile([stored('a')]) });
 		const result = await buildTradesFile(adapter(null), d, NOW);

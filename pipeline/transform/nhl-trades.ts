@@ -144,15 +144,19 @@ function plainSentence(raw: string): string {
  * with an unknown month or an impossible date are dropped and counted. Repeated ids keep the first.
  * An entry with neither a link nor parsed teams gets a positional id counted from the bottom of
  * its date (oldest = #0), since the page inserts new trades above older ones.
+ *
+ * The final entry without a "|" runs to the end of the body, so nothing marks where it ends: it's
+ * left out and unclearEnd is true.
  */
 export function parseTradeEntries(
 	body: string,
 	firstYear: number
-): { trades: ParsedTrade[]; dropped: number } {
+): { trades: ParsedTrade[]; dropped: number; unclearEnd: boolean } {
 	const parts = body.split(DATE_LABEL);
 	// An empty id marks an entry that gets a positional id below.
 	const entries: ParsedTrade[] = [];
 	let dropped = 0;
+	let unclearEnd = false;
 	// split with two capture groups gives [intro, month, day, segment, month, day, segment, ...].
 	for (let i = 1; i + 2 < parts.length; i += 3) {
 		const date = tradeDate(parts[i], parts[i + 1], firstYear);
@@ -162,6 +166,10 @@ export function parseTradeEntries(
 		}
 		const segment = parts[i + 2];
 		const bar = segment.indexOf('|');
+		if (bar === -1 && i + 3 === parts.length) {
+			unclearEnd = true;
+			continue;
+		}
 		const sentenceRaw = bar === -1 ? segment : segment.slice(0, bar);
 		const linkMatch =
 			(bar === -1 ? null : LINK_URL.exec(segment.slice(bar))) ?? LINK_URL.exec(segment);
@@ -193,5 +201,5 @@ export function parseTradeEntries(
 		seen.add(trade.id);
 		trades.push(trade);
 	}
-	return { trades, dropped };
+	return { trades, dropped, unclearEnd };
 }
