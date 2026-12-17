@@ -263,98 +263,34 @@ describe('parseTradeEntries', () => {
 	it('markdown link inside the sentence is reduced to its text', () => {
 		const sentence =
 			'Buffalo Sabres acquire [defenseman A](https://example.com/a) from the New York Rangers for forward Bo Smith.';
-		const [trade] = parseTradeEntries(body(entry('DECEMBER 10', sentence, null)), 2026).trades;
+		const [trade] = parseTradeEntries(
+			body(entry('DECEMBER 10', sentence, null), entry('DECEMBER 9', ONE)),
+			2026
+		).trades;
 		expect(trade.text).toBe(
 			'Buffalo Sabres acquire defenseman A from the New York Rangers for forward Bo Smith.'
 		);
 	});
 
-	describe('final unlinked entry', () => {
+	describe('final entry without a link', () => {
 		const SMITH =
 			'Buffalo Sabres acquire defenseman Al Jones from the New York Rangers for forward Bo Smith.';
 
-		it('cuts trailing text after a clean trade', () => {
+		it('hides a clean trade without a link', () => {
+			const r = parseTradeEntries(body(entry('JULY 2', SMITH), entry('JULY 1', SMITH, null)), 2026);
+			expect(r.trades.map((t) => t.date)).toEqual(['2026-07-02']);
+			expect(r).toMatchObject({ dropped: 0, unclearEnd: true });
+		});
+
+		it('hides it with trailing text', () => {
 			const r = parseTradeEntries(
 				body(entry('JULY 1', `${SMITH} This list is updated daily.`, null)),
 				2026
 			);
-			expect(r.trades.map((t) => t.text)).toEqual([SMITH]);
-			expect(r.trades[0].id).toBe('2026-07-01|BUF-NYR');
-			expect(r.unclearEnd).toBe(false);
+			expect(r).toMatchObject({ trades: [], unclearEnd: true });
 		});
 
-		it('cuts an italic note that runs straight on', () => {
-			const r = parseTradeEntries(
-				body(entry('JULY 1', `${SMITH}*Trades since July 1. More to come.*`, null)),
-				2026
-			);
-			expect(r.trades.map((t) => t.text)).toEqual([SMITH]);
-		});
-
-		it('keeps initials and a team name with a period whole', () => {
-			const s =
-				'St. Louis Blues acquire defenseman J.J. Moser from the Tampa Bay Lightning for forward Bo Smith.';
-			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
-			expect(r.trades.map((t) => [t.text, t.sides?.map((x) => x.team)])).toEqual([
-				[s, ['STL', 'TBL']]
-			]);
-		});
-
-		it('keeps a trailing initial name whole', () => {
-			const s =
-				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for defenseman J.J. Moser.';
-			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
-			expect(r.trades.map((t) => t.text)).toEqual([s]);
-		});
-
-		it('keeps a player name with St. whole', () => {
-			const s =
-				'Buffalo Sabres acquire forward Bo Smith from the Washington Capitals for defenseman Jack St. Ivany.';
-			const r = parseTradeEntries(
-				body(entry('JULY 1', `${s} This list is updated daily.`, null)),
-				2026
-			);
-			expect(r.trades.map((t) => t.text)).toEqual([s]);
-		});
-
-		it('keeps items after a St. name', () => {
-			const s =
-				'Buffalo Sabres acquire forward Bo Smith from the Washington Capitals for defenseman Jack St. Ivany and a 7th-round pick in the 2027 NHL Draft.';
-			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
-			expect(r.trades.map((t) => t.text)).toEqual([s]);
-			expect(r.trades[0].sides?.[1].gets).toHaveLength(2);
-		});
-
-		it('keeps an amount with a decimal point whole', () => {
-			const s =
-				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones and $1.5 million in cash.';
-			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
-			expect(r.trades.map((t) => t.text)).toEqual([s]);
-		});
-
-		it('drops it when no clean trade can be cut', () => {
-			const r = parseTradeEntries(
-				body(
-					entry('JULY 2', SMITH),
-					entry('JULY 1', 'Three teams made a deal. More details later.', null)
-				),
-				2026
-			);
-			expect(r.trades.map((t) => t.date)).toEqual(['2026-07-02']);
-			expect(r.unclearEnd).toBe(true);
-			expect(r.dropped).toBe(0);
-		});
-
-		it('drops it when the sentence has no period', () => {
-			const s =
-				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones';
-			expect(parseTradeEntries(body(entry('JULY 1', s, null)), 2026)).toMatchObject({
-				trades: [],
-				unclearEnd: true
-			});
-		});
-
-		it('leaves a linked final entry and earlier unlinked entries alone', () => {
+		it('keeps a linked final entry and earlier unlinked entries as they are', () => {
 			const odd = 'Something odd happened. Really.';
 			const r = parseTradeEntries(
 				body(entry('JULY 2', odd, null), entry('JULY 1', `${SMITH} Extra.`)),

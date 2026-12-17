@@ -137,26 +137,6 @@ function plainSentence(raw: string): string {
 	return text.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
 }
 
-// A "." that can't end a trade sentence: after a lone capital initial ("J." or "J.J.") or "St."
-// (St. Ivany), or a decimal point ($1.5 million). "Jr." and "Sr." can end one, so they're allowed.
-const ENDS_IN_ABBREVIATION = /(?:(?:^|[\s.])\p{Lu}|\bSt)\.$/u;
-
-/**
- * The shortest piece of the sentence, ending at a "." that can end a sentence, that parses as a
- * two-team trade. Null when there's none, so the caller can leave the entry out.
- */
-function cutFinalSentence(
-	sentence: string
-): { text: string; parsed: NonNullable<ReturnType<typeof parseTradeSentence>> } | null {
-	for (let end = sentence.indexOf('.'); end !== -1; end = sentence.indexOf('.', end + 1)) {
-		const text = sentence.slice(0, end + 1);
-		if (ENDS_IN_ABBREVIATION.test(text) || /\d/.test(sentence.charAt(end + 1))) continue;
-		const parsed = parseTradeSentence(text);
-		if (parsed !== null) return { text, parsed };
-	}
-	return null;
-}
-
 /**
  * The trades in NHL.com's trade-list article body, in page order (newest first). Each entry starts
  * with a bold "MONTH D:" label; the sentence runs up to the first "|", and the headline link after
@@ -165,9 +145,8 @@ function cutFinalSentence(
  * An entry with neither a link nor parsed teams gets a positional id counted from the bottom of
  * its date (oldest = #0), since the page inserts new trades above older ones.
  *
- * The final entry without a "|" runs to the end of the body, so it could carry text after the
- * list. It's cut after the first "." that ends a clean two-team trade, never inside an initial,
- * "St." or a decimal number; when there's none, it's left out and unclearEnd is true.
+ * The final entry without a "|" runs to the end of the body, so nothing marks where it ends: it's
+ * left out and unclearEnd is true.
  */
 export function parseTradeEntries(
 	body: string,
@@ -187,19 +166,15 @@ export function parseTradeEntries(
 		}
 		const segment = parts[i + 2];
 		const bar = segment.indexOf('|');
+		if (bar === -1 && i + 3 === parts.length) {
+			unclearEnd = true;
+			continue;
+		}
 		const sentenceRaw = bar === -1 ? segment : segment.slice(0, bar);
 		const linkMatch =
 			(bar === -1 ? null : LINK_URL.exec(segment.slice(bar))) ?? LINK_URL.exec(segment);
-		let text = plainSentence(sentenceRaw);
-		let parsed = parseTradeSentence(text);
-		if (bar === -1 && i + 3 === parts.length) {
-			const cut = cutFinalSentence(text);
-			if (cut === null) {
-				unclearEnd = true;
-				continue;
-			}
-			({ text, parsed } = cut);
-		}
+		const text = plainSentence(sentenceRaw);
+		const parsed = parseTradeSentence(text);
 		let id = '';
 		if (linkMatch !== null) id = `${date}|${linkMatch[1]}`;
 		else if (parsed !== null) id = `${date}|${parsed.sides[0].team}-${parsed.sides[1].team}`;
