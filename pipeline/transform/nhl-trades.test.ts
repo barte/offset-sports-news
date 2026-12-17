@@ -194,7 +194,8 @@ describe('parseTradeEntries', () => {
 				entry('DECEMBER 10', ONE),
 				entry('DECEMBER 9', ONE, null),
 				entry('DECEMBER 8', 'Something odd happened.', null),
-				entry('DECEMBER 8', 'Something else odd happened.', null)
+				entry('DECEMBER 8', 'Something else odd happened.', null),
+				entry('DECEMBER 7', ONE)
 			),
 			2026
 		);
@@ -203,7 +204,8 @@ describe('parseTradeEntries', () => {
 			`2026-12-10|${LINK}`,
 			'2026-12-09|BUF-NYR',
 			'2026-12-08|#1',
-			'2026-12-08|#0'
+			'2026-12-08|#0',
+			`2026-12-07|${LINK}`
 		]);
 		expect(result.trades[0]).toMatchObject({ date: '2026-12-10', text: ONE, playerCount: 2 });
 	});
@@ -260,17 +262,98 @@ describe('parseTradeEntries', () => {
 
 	it('markdown link inside the sentence is reduced to its text', () => {
 		const sentence =
-			'Buffalo Sabres acquire [defenseman A](https://example.com/a) from the New York Rangers for forward B.';
+			'Buffalo Sabres acquire [defenseman A](https://example.com/a) from the New York Rangers for forward Bo Smith.';
 		const [trade] = parseTradeEntries(body(entry('DECEMBER 10', sentence, null)), 2026).trades;
 		expect(trade.text).toBe(
-			'Buffalo Sabres acquire defenseman A from the New York Rangers for forward B.'
+			'Buffalo Sabres acquire defenseman A from the New York Rangers for forward Bo Smith.'
 		);
+	});
+
+	describe('final unlinked entry', () => {
+		const SMITH =
+			'Buffalo Sabres acquire defenseman Al Jones from the New York Rangers for forward Bo Smith.';
+
+		it('cuts trailing text after a clean trade', () => {
+			const r = parseTradeEntries(
+				body(entry('JULY 1', `${SMITH} This list is updated daily.`, null)),
+				2026
+			);
+			expect(r.trades.map((t) => t.text)).toEqual([SMITH]);
+			expect(r.trades[0].id).toBe('2026-07-01|BUF-NYR');
+			expect(r.unclearEnd).toBe(false);
+		});
+
+		it('cuts an italic note that runs straight on', () => {
+			const r = parseTradeEntries(
+				body(entry('JULY 1', `${SMITH}*Trades since July 1. More to come.*`, null)),
+				2026
+			);
+			expect(r.trades.map((t) => t.text)).toEqual([SMITH]);
+		});
+
+		it('keeps initials and a team name with a period whole', () => {
+			const s =
+				'St. Louis Blues acquire defenseman J.J. Moser from the Tampa Bay Lightning for forward Bo Smith.';
+			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
+			expect(r.trades.map((t) => [t.text, t.sides?.map((x) => x.team)])).toEqual([
+				[s, ['STL', 'TBL']]
+			]);
+		});
+
+		it('keeps a trailing initial name whole', () => {
+			const s =
+				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for defenseman J.J. Moser.';
+			const r = parseTradeEntries(body(entry('JULY 1', s, null)), 2026);
+			expect(r.trades.map((t) => t.text)).toEqual([s]);
+		});
+
+		it('drops it when no clean trade can be cut', () => {
+			const r = parseTradeEntries(
+				body(
+					entry('JULY 2', SMITH),
+					entry('JULY 1', 'Three teams made a deal. More details later.', null)
+				),
+				2026
+			);
+			expect(r.trades.map((t) => t.date)).toEqual(['2026-07-02']);
+			expect(r.unclearEnd).toBe(true);
+			expect(r.dropped).toBe(0);
+		});
+
+		it('drops it when the sentence has no period', () => {
+			const s =
+				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones';
+			expect(parseTradeEntries(body(entry('JULY 1', s, null)), 2026)).toMatchObject({
+				trades: [],
+				unclearEnd: true
+			});
+		});
+
+		it('leaves a linked final entry and earlier unlinked entries alone', () => {
+			const odd = 'Something odd happened. Really.';
+			const r = parseTradeEntries(
+				body(entry('JULY 2', odd, null), entry('JULY 1', `${SMITH} Extra.`)),
+				2026
+			);
+			expect(r.trades.map((t) => t.text)).toEqual([odd, `${SMITH} Extra.`]);
+			expect(r.unclearEnd).toBe(false);
+		});
+
+		it('a final segment with a bad date is still just dropped', () => {
+			const r = parseTradeEntries(
+				body(entry('JULY 1', 'Odd thing happened.', null), entry('SMARCH 1', 'odd', null)),
+				2026
+			);
+			expect(r).toMatchObject({ dropped: 1, unclearEnd: false });
+			expect(r.trades.map((t) => t.text)).toEqual(['Odd thing happened.']);
+		});
 	});
 
 	it('no trade lines', () => {
 		expect(parseTradeEntries('*Welcome, no trades yet.*', 2026)).toEqual({
 			trades: [],
-			dropped: 0
+			dropped: 0,
+			unclearEnd: false
 		});
 	});
 });

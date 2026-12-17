@@ -125,8 +125,9 @@ export function createNhlAdapter(deps: NhlAdapterDeps): LeagueAdapter {
 				deps.log('trades: no article body on the trade list page');
 				return null;
 			}
-			const { trades, dropped } = parseTradeEntries(body, NHL_TRADE_SEASON.firstYear);
+			const { trades, dropped, unclearEnd } = parseTradeEntries(body, NHL_TRADE_SEASON.firstYear);
 			if (dropped > 0) deps.log(`trades: dropped ${dropped} entries with an unreadable date`);
+			if (unclearEnd) deps.log('trades: dropped the last entry, its end is unclear');
 			if (trades.length === 0) {
 				deps.log('trades: no trade lines on the trade list page');
 				return null;

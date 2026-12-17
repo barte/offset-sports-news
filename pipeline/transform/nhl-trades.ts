@@ -137,6 +137,25 @@ function plainSentence(raw: string): string {
 	return text.replace(/\*/g, '').replace(/\s+/g, ' ').trim();
 }
 
+// A cut right after a lone capital initial ("J." or "J.J.") would split a name.
+const ENDS_IN_INITIAL = /(?:^|[\s.])\p{Lu}\.$/u;
+
+/**
+ * The shortest piece of the sentence, ending at a ".", that parses as a two-team trade and doesn't
+ * end in a lone initial. Null when there's none, so the caller can leave the entry out.
+ */
+function cutFinalSentence(
+	sentence: string
+): { text: string; parsed: NonNullable<ReturnType<typeof parseTradeSentence>> } | null {
+	for (let end = sentence.indexOf('.'); end !== -1; end = sentence.indexOf('.', end + 1)) {
+		const text = sentence.slice(0, end + 1);
+		if (ENDS_IN_INITIAL.test(text)) continue;
+		const parsed = parseTradeSentence(text);
+		if (parsed !== null) return { text, parsed };
+	}
+	return null;
+}
+
 /**
  * The trades in NHL.com's trade-list article body, in page order (newest first). Each entry starts
  * with a bold "MONTH D:" label; the sentence runs up to the first "|", and the headline link after
@@ -144,15 +163,20 @@ function plainSentence(raw: string): string {
  * with an unknown month or an impossible date are dropped and counted. Repeated ids keep the first.
  * An entry with neither a link nor parsed teams gets a positional id counted from the bottom of
  * its date (oldest = #0), since the page inserts new trades above older ones.
+ *
+ * The final entry without a "|" runs to the end of the body, so it could carry text after the
+ * list. It's cut after the first "." that ends a clean two-team trade; when there's none, it's
+ * left out and unclearEnd is true.
  */
 export function parseTradeEntries(
 	body: string,
 	firstYear: number
-): { trades: ParsedTrade[]; dropped: number } {
+): { trades: ParsedTrade[]; dropped: number; unclearEnd: boolean } {
 	const parts = body.split(DATE_LABEL);
 	// An empty id marks an entry that gets a positional id below.
 	const entries: ParsedTrade[] = [];
 	let dropped = 0;
+	let unclearEnd = false;
 	// split with two capture groups gives [intro, month, day, segment, month, day, segment, ...].
 	for (let i = 1; i + 2 < parts.length; i += 3) {
 		const date = tradeDate(parts[i], parts[i + 1], firstYear);
@@ -165,8 +189,16 @@ export function parseTradeEntries(
 		const sentenceRaw = bar === -1 ? segment : segment.slice(0, bar);
 		const linkMatch =
 			(bar === -1 ? null : LINK_URL.exec(segment.slice(bar))) ?? LINK_URL.exec(segment);
-		const text = plainSentence(sentenceRaw);
-		const parsed = parseTradeSentence(text);
+		let text = plainSentence(sentenceRaw);
+		let parsed = parseTradeSentence(text);
+		if (bar === -1 && i + 3 === parts.length) {
+			const cut = cutFinalSentence(text);
+			if (cut === null) {
+				unclearEnd = true;
+				continue;
+			}
+			({ text, parsed } = cut);
+		}
 		let id = '';
 		if (linkMatch !== null) id = `${date}|${linkMatch[1]}`;
 		else if (parsed !== null) id = `${date}|${parsed.sides[0].team}-${parsed.sides[1].team}`;
@@ -193,5 +225,5 @@ export function parseTradeEntries(
 		seen.add(trade.id);
 		trades.push(trade);
 	}
-	return { trades, dropped };
+	return { trades, dropped, unclearEnd };
 }

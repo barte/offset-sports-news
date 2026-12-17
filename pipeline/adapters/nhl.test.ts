@@ -219,6 +219,17 @@ describe('fetchTrades', () => {
 		expect(logs.join('\n')).toMatch(/dropped 1/);
 	});
 
+	it('logs when the last entry is dropped for an unclear end', async () => {
+		const { adapter, logs } = setup({
+			[URL]: page(
+				`*Intro.*${LINE} | **[H](https://www.nhl.com/news/a)****JULY 1:** Odd deal. More later.`
+			)
+		});
+		const trades = await adapter.fetchTrades();
+		expect(trades?.map((t) => t.date)).toEqual(['2026-12-10']);
+		expect(logs).toContain('trades: dropped the last entry, its end is unclear');
+	});
+
 	it('returns null and logs when the fetch fails', async () => {
 		const { adapter, logs } = setup({ [URL]: new Error('boom') });
 		expect(await adapter.fetchTrades()).toBeNull();

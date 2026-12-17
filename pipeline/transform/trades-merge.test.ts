@@ -56,15 +56,22 @@ describe('mergeTrades across runs', () => {
 	const ODD_X = 'Something odd happened with X.';
 	const ODD_Y = 'Something odd happened with Y.';
 	const entry = (sentence: string): string => `**DECEMBER 10:** ${sentence}`;
+	// A linked final entry, so the unlinked ones above it aren't the body's last.
+	const LAST =
+		'**DECEMBER 9:** Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones. | **[H](https://www.nhl.com/news/z)**';
 
 	it('a new unlinked, unsplit trade above an old one on the same date keeps both', () => {
-		const run1 = parseTradeEntries(`*Intro.*${entry(ODD_X)}`, 2026).trades;
+		const run1 = parseTradeEntries(`*Intro.*${entry(ODD_X)}${LAST}`, 2026).trades;
 		const stored1 = mergeTrades([], run1, EARLIER).trades;
-		const run2 = parseTradeEntries(`*Intro.*${entry(ODD_Y)}${entry(ODD_X)}`, 2026).trades;
+		const run2 = parseTradeEntries(`*Intro.*${entry(ODD_Y)}${entry(ODD_X)}${LAST}`, 2026).trades;
 		const stored2 = mergeTrades(stored1, run2, NOW).trades;
 		expect(stored2.map((t) => [t.text, t.firstSeen])).toEqual([
 			[ODD_Y, NOW],
-			[ODD_X, EARLIER]
+			[ODD_X, EARLIER],
+			[
+				'Buffalo Sabres acquire forward Bo Smith from the New York Rangers for forward Al Jones.',
+				EARLIER
+			]
 		]);
 	});
 
