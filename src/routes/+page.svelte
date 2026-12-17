@@ -5,7 +5,7 @@
 	import { page as appPage } from '$app/state';
 	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
-	import NewsPager from '../lib/components/NewsPager.svelte';
+	import NewsDayNav from '../lib/components/NewsDayNav.svelte';
 	import CutoffGate from '../lib/components/CutoffGate.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
@@ -15,14 +15,8 @@
 	import { dataUrl } from '../lib/data/data-url';
 	import { groupByGameDay } from '../lib/news/group';
 	import { fetchJson } from '../lib/data/fetch-json';
-	import {
-		NEWS_PAGE_SIZE,
-		pageOfGroups,
-		parsePageParam,
-		restoreAction,
-		shouldResetPage,
-		type PageMemory
-	} from '../lib/news/paging';
+	import { pickNewsDay } from '../lib/news/news-day';
+	import { restoreAction, shouldResetDay, type PageMemory } from '../lib/news/page-memory';
 	import { daysToLoad, NEWS_DAYS_TO_LOAD, selectVisibleArticles } from '../lib/news/select';
 	import { NHL_SOURCE_IDS } from '../lib/news/sources';
 	import type { Article } from '../lib/news/types';
@@ -61,31 +55,32 @@
 
 	const groups = $derived(groupByGameDay(visible, cutoffState.gameDays, nhl.timeZone));
 
-	const pageNumber = $derived(parsePageParam(appPage.url.searchParams.get('page')));
-	const paged = $derived(pageOfGroups(groups, pageNumber, NEWS_PAGE_SIZE));
+	// Only visible days can be picked, so ?date= never shows anything past the cutoff.
+	const day = $derived(pickNewsDay(groups, appPage.url.searchParams.get('date')));
 
-	function goToPageOne(): void {
+	function goToNewestDay(): void {
 		void goto(resolve('/'), { replace: true, reset: false });
 	}
 
-	// A cutoff change goes back to page 1. The first run only records the cutoff, so
-	// arriving with ?page=N (including Back from an article) keeps that page.
+	// A cutoff change goes back to the newest day. The first run only records the cutoff,
+	// so arriving with ?date= (including Back from an article) keeps that day.
 	let seenCutoff: GameDate | null | undefined = undefined;
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
-		if (shouldResetPage(seenCutoff, cutoff, appPage.url.searchParams.has('page'))) goToPageOne();
+		if (shouldResetDay(seenCutoff, cutoff, appPage.url.searchParams.has('date'))) goToNewestDay();
 		seenCutoff = cutoff;
 	});
 
 	// Each history entry remembers the cutoff and scroll position it was left with. Coming
 	// back with the same cutoff scrolls there once the list has loaded (the browser's own
-	// restore runs while "Loading news…" is shown); a cutoff changed meanwhile means page 1.
+	// restore runs while "Loading news…" is shown); a cutoff changed meanwhile means the
+	// newest day.
 	let pendingScroll = $state<number | null>(null);
 	snapshot<PageMemory>({
 		capture: () => ({ cutoff: cutoffState.cutoff, scrollY: window.scrollY }),
 		restore: (saved) => {
-			const action = restoreAction(saved, cutoffState.cutoff, appPage.url.searchParams.has('page'));
-			if (action.kind === 'reset') goToPageOne();
+			const action = restoreAction(saved, cutoffState.cutoff, appPage.url.searchParams.has('date'));
+			if (action.kind === 'reset') goToNewestDay();
 			else if (action.kind === 'scroll') pendingScroll = action.y;
 		}
 	});
@@ -141,8 +136,16 @@
 		<p>News data isn't available right now.</p>
 	{:else}
 		<p class="window">{windowText}</p>
-		<NewsList groups={paged.groups} />
-		<NewsPager page={paged.page} pageCount={paged.pageCount} />
+		{#if day === null}
+			<p>No news up to your game day yet.</p>
+		{:else}
+			<h2 class="card-head day-head">
+				<span>News</span><span>{formatGameDate(day.group.gameDate)}</span>
+			</h2>
+			<NewsDayNav earlier={day.earlier} later={day.later} label="News days" />
+			<NewsList group={day.group} />
+			<NewsDayNav earlier={day.earlier} later={day.later} label="News days, end of list" />
+		{/if}
 	{/if}
 </CutoffGate>
 
@@ -163,5 +166,11 @@
 	.window {
 		font-size: 0.85rem;
 		color: var(--color-muted);
+	}
+	.day-head {
+		display: flex;
+		justify-content: space-between;
+		gap: var(--space-2);
+		margin: var(--space-4) 0 var(--space-3);
 	}
 </style>
