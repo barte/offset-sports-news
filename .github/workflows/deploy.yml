@@ -6,8 +6,17 @@ on:
   schedule:
     # Every 30 minutes, off the full and half hour: GitHub delays or drops
     # scheduled runs at its busiest minutes (:00 and :30).
+    # GitHub still runs this only a few times a day, so an outside timer
+    # (cron-job.org) starts the workflow through the API at :22 and :52;
+    # this cron is kept as a fallback.
     - cron: '7,37 * * * *'
   workflow_dispatch:
+    inputs:
+      timer:
+        description: 'Started by the outside timer: fail instead of republishing when nothing new was fetched'
+        type: boolean
+        default: false
+        required: false
 
 permissions:
   contents: read
@@ -26,9 +35,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
-      # No continue-on-error: on scheduled runs, run.ts exits 1 when nothing new was fetched (every feed, the schedule and standings failed), and then the job must fail so the live site and its data stay untouched.
-      # Pushes to main and manual runs pass --always-publish, so a hotfix deploys with the previous data even during an upstream outage.
-      - run: npm run pipeline -- --previous=https://barte.github.io/offset-sports-news/data ${{ github.event_name != 'schedule' && '--always-publish' || '' }}
+      # No continue-on-error: on scheduled runs and outside-timer runs (workflow_dispatch with timer: true), run.ts exits 1 when nothing new was fetched (every feed, the schedule, the standings and the trade list failed), and then the job must fail so the live site and its data stay untouched.
+      # Pushes to main and manual runs (timer off, the default) pass --always-publish, so a hotfix deploys with the previous data even during an upstream outage.
+      - run: npm run pipeline -- --previous=https://barte.github.io/offset-sports-news/data ${{ (github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && !inputs.timer)) && '--always-publish' || '' }}
       - run: npm run build
         env:
           BASE_PATH: /offset-sports-news
