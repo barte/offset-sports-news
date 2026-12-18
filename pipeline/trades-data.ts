@@ -39,10 +39,12 @@ export async function buildTradesFile(
 		return { text: previous === null ? null : JSON.stringify(previous), fetched: false };
 	}
 	const nowIso = now.toISOString();
-	const file: TradesFile = {
-		generatedAt: nowIso,
-		trades: mergeTrades(previous?.trades ?? [], incoming, nowIso)
-	};
+	const { trades, removed } = mergeTrades(previous?.trades ?? [], incoming, nowIso);
+	if (removed.length > 0) {
+		const ids = removed.map((trade) => trade.id).join(', ');
+		deps.log(`trades: removed ${removed.length} no longer on the page: ${ids}`);
+	}
+	const file: TradesFile = { generatedAt: nowIso, trades };
 	deps.log(`trades: ${file.trades.length} trades`);
 	return { text: JSON.stringify(file), fetched: true };
 }

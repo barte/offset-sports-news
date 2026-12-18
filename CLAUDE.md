@@ -110,7 +110,7 @@ All work follows the superpowers plugin's process on a git-flow branching model.
 │   │   ├── core/             # Pure logic shared with the pipeline: cutoff, games selection, timestamps, settings parsing, data-file types, shared helpers
 │   │   ├── data/             # Browser loading of the site's own JSON (dataUrl, fetchJson)
 │   │   ├── settings/         # localStorage access and the Svelte state for settings, cutoff and theme
-│   │   ├── news/             # News types, sources (NHL_SOURCES), validation, selection, grouping, paging
+│   │   ├── news/             # News types, sources (NHL_SOURCES), validation, selection, grouping, day selection
 │   │   ├── trades/           # Trade types, validation, cutoff selection, trade window status
 │   │   ├── leagues/          # LeagueConfig + types, NHL config/teams/trade season/wild card/race, standings views, validation, page data loading
 │   │   ├── components/       # Svelte components (CutoffGate wraps every data page)
