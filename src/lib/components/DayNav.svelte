@@ -46,7 +46,7 @@
 		display: grid;
 		grid-template-columns: 1fr 1fr;
 		gap: var(--space-2);
-		margin-bottom: var(--space-3);
+		margin: var(--space-3) 0;
 	}
 	.end {
 		text-align: end;

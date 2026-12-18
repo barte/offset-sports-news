@@ -25,7 +25,7 @@
 <style>
 	.card {
 		list-style: none;
-		margin: 0 0 var(--space-2);
+		margin: 0;
 		padding: 0;
 		background: var(--color-card);
 		border: 1px solid var(--color-line);
