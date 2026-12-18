@@ -58,8 +58,10 @@
 	// Only visible days can be picked, so ?date= never shows anything past the cutoff.
 	const day = $derived(pickNewsDay(groups, appPage.url.searchParams.get('date')));
 
-	function goToNewestDay(): void {
-		void goto(resolve('/'), { replace: true, reset: false });
+	// `reset` scrolls to the top. A cutoff change keeps focus on the step button (false);
+	// coming Back to an entry left with another cutoff must not keep its old scroll (true).
+	function goToNewestDay(reset: boolean): void {
+		void goto(resolve('/'), { replace: true, reset });
 	}
 
 	// A cutoff change goes back to the newest day. The first run only records the cutoff,
@@ -67,7 +69,8 @@
 	let seenCutoff: GameDate | null | undefined = undefined;
 	$effect(() => {
 		const cutoff = cutoffState.cutoff;
-		if (shouldResetDay(seenCutoff, cutoff, appPage.url.searchParams.has('date'))) goToNewestDay();
+		if (shouldResetDay(seenCutoff, cutoff, appPage.url.searchParams.has('date')))
+			goToNewestDay(false);
 		seenCutoff = cutoff;
 	});
 
@@ -80,7 +83,7 @@
 		capture: () => ({ cutoff: cutoffState.cutoff, scrollY: window.scrollY }),
 		restore: (saved) => {
 			const action = restoreAction(saved, cutoffState.cutoff, appPage.url.searchParams.has('date'));
-			if (action.kind === 'reset') goToNewestDay();
+			if (action.kind === 'reset') goToNewestDay(true);
 			else if (action.kind === 'scroll') pendingScroll = action.y;
 		}
 	});
