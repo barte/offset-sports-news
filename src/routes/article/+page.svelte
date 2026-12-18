@@ -6,7 +6,7 @@
 	import { formatArticleTime } from '../../lib/format';
 	import { dataUrl } from '../../lib/data/data-url';
 	import { fetchJson } from '../../lib/data/fetch-json';
-	import { parsePageParam } from '../../lib/news/paging';
+	import { newsBackPath } from '../../lib/news/article-link';
 	import { findReadableArticle } from '../../lib/news/select';
 	import { NHL_SOURCE_IDS, sourceName } from '../../lib/news/sources';
 	import type { Article } from '../../lib/news/types';
@@ -20,8 +20,8 @@
 	const cutoff = $derived(cutoffState.cutoff);
 	const day = $derived(page.url.searchParams.get('day'));
 	const id = $derived(page.url.searchParams.get('id'));
-	// The News page this article was opened from; a stale or bad value is clamped there.
-	const newsPage = $derived(parsePageParam(page.url.searchParams.get('page')));
+	// The News game day this article was opened from; a missing or bad value means plain News.
+	const backPath = $derived(newsBackPath(page.url.searchParams.get('date')));
 
 	let articles = $state<unknown[]>([]);
 	let loadedDay = $state<string | null>(null);
@@ -66,11 +66,11 @@
 {:else if article === null}
 	<p>This article isn't available for your cutoff.</p>
 	<p>
-		<a href={newsPage === 1 ? resolve('/') : resolve(`/?page=${newsPage}`)}>Back to news</a>
+		<a href={resolve(backPath)}>Back to news</a>
 	</p>
 {:else}
 	<p class="back">
-		<a href={newsPage === 1 ? resolve('/') : resolve(`/?page=${newsPage}`)}>‹ Back to news</a>
+		<a href={resolve(backPath)}>‹ Back to news</a>
 	</p>
 	<article class="card">
 		<h1>{article.title}</h1>

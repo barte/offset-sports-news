@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import DayNav from '../../lib/components/DayNav.svelte';
 	import ResultsList from '../../lib/components/ResultsList.svelte';
 	import CutoffGate from '../../lib/components/CutoffGate.svelte';
 	import { pickResultsDate, resultsDates, selectResults } from '../../lib/core/games';
@@ -68,15 +68,13 @@
 		{#if chosen !== null}
 			<h2 class="card-head"><span>Results</span><span>{formatGameDate(chosen)}</span></h2>
 		{/if}
+		<DayNav {earlier} {later} label="Result days" path="/results/" />
 		{#if results === null}
 			<p>Results aren't available right now.</p>
 		{:else}
 			<ResultsList leagueId={nhl.id} games={results} />
 		{/if}
-		<nav class="days">
-			{#if earlier !== null}<a href={resolve(`results/?date=${earlier}`)}>‹ Earlier day</a>{/if}
-			{#if later !== null}<a href={resolve(`results/?date=${later}`)}>Later day ›</a>{/if}
-		</nav>
+		<DayNav {earlier} {later} label="Result days, end of list" path="/results/" />
 	{/if}
 </CutoffGate>
 
@@ -86,20 +84,5 @@
 		justify-content: space-between;
 		gap: var(--space-2);
 		margin: var(--space-4) 0 var(--space-3);
-	}
-	.days {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--space-3);
-		margin: var(--space-3) 0 var(--space-5);
-	}
-	.days a {
-		padding: var(--space-2) var(--space-3);
-		border: 1px solid var(--color-line);
-		border-radius: var(--radius-card);
-		background: var(--color-card);
-		color: var(--color-accent-text);
-		text-decoration: none;
-		font-weight: 600;
 	}
 </style>

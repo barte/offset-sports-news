@@ -1,58 +1,28 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
-	import { formatArticleTime, formatGameDate } from '../format';
+	import { formatArticleTime } from '../format';
 	import { articleQuery } from '../news/article-link';
 	import type { NewsGroup } from '../news/group';
 	import SourceName from './SourceName.svelte';
 
-	let { groups, page = 1 }: { groups: readonly NewsGroup[]; page?: number } = $props();
+	let { group }: { group: NewsGroup } = $props();
 </script>
 
-{#if groups.length === 0}
-	<p>No news up to your game day yet.</p>
-{:else}
-	{#each groups as group (group.gameDate)}
-		<section class="group">
-			<h2>{formatGameDate(group.gameDate)}</h2>
-			<ul class="card">
-				{#each group.articles as article (article.id)}
-					<li>
-						<a class="title" href={resolve(`article/?${articleQuery(article, page)}`)}>
-							{article.title}
-						</a>
-						<div class="meta">
-							<SourceName sourceId={article.sourceId} /> · {formatArticleTime(article.published)}
-						</div>
-						<p>{article.summary}</p>
-					</li>
-				{/each}
-			</ul>
-		</section>
+<ul class="card">
+	{#each group.articles as article (article.id)}
+		<li>
+			<a class="title" href={resolve(`article/?${articleQuery(article, group.gameDate)}`)}>
+				{article.title}
+			</a>
+			<div class="meta">
+				<SourceName sourceId={article.sourceId} /> · {formatArticleTime(article.published)}
+			</div>
+			<p>{article.summary}</p>
+		</li>
 	{/each}
-{/if}
+</ul>
 
 <style>
-	.group {
-		margin-bottom: var(--space-4);
-	}
-	h2 {
-		display: flex;
-		align-items: center;
-		gap: var(--space-2);
-		margin: 0 0 var(--space-2);
-		font-family: var(--font-display);
-		font-weight: 700;
-		font-size: 1rem;
-		text-transform: uppercase;
-		letter-spacing: 0.06em;
-		color: var(--color-heading);
-	}
-	h2::after {
-		content: '';
-		flex: 1;
-		height: 2px;
-		background: var(--color-accent);
-	}
 	.card {
 		list-style: none;
 		margin: 0;
