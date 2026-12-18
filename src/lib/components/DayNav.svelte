@@ -3,19 +3,26 @@
 	import type { GameDate } from '../core/game-date';
 	import { formatShortGameDate } from '../format';
 
-	// Plain links, never styled like the hero's step button: they only browse visible days.
+	// Earlier/later day links for News and Results. Boxed on the card background, never
+	// styled like the hero's red step button: they only browse days already visible.
 	let {
 		earlier,
 		later,
-		label
-	}: { earlier: GameDate | null; later: GameDate | null; label: string } = $props();
+		label,
+		path
+	}: {
+		earlier: GameDate | null;
+		later: GameDate | null;
+		label: string;
+		path: '/' | '/results/';
+	} = $props();
 </script>
 
 {#if earlier !== null || later !== null}
 	<nav aria-label={label}>
 		<span>
 			{#if earlier !== null}
-				<a href={resolve(`/?date=${earlier}`)}>
+				<a href={path === '/' ? resolve(`/?date=${earlier}`) : resolve(`results/?date=${earlier}`)}>
 					<span aria-hidden="true">‹</span>
 					<span class="visually-hidden">Earlier day,</span>
 					{formatShortGameDate(earlier)}
@@ -24,7 +31,7 @@
 		</span>
 		<span class="end">
 			{#if later !== null}
-				<a href={resolve(`/?date=${later}`)}>
+				<a href={path === '/' ? resolve(`/?date=${later}`) : resolve(`results/?date=${later}`)}>
 					<span class="visually-hidden">Later day,</span>
 					{formatShortGameDate(later)}
 					<span aria-hidden="true">›</span>
@@ -46,7 +53,12 @@
 	}
 	a {
 		display: inline-block;
-		padding: var(--space-2) 0;
+		padding: var(--space-2) var(--space-3);
+		border: 1px solid var(--color-line);
+		border-radius: var(--radius-card);
+		background: var(--color-card);
+		color: var(--color-accent-text);
+		text-decoration: none;
 		font-weight: 600;
 		white-space: nowrap;
 	}

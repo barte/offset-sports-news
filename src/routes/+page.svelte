@@ -5,7 +5,7 @@
 	import { page as appPage } from '$app/state';
 	import NewsHero from '../lib/components/NewsHero.svelte';
 	import NewsList from '../lib/components/NewsList.svelte';
-	import NewsDayNav from '../lib/components/NewsDayNav.svelte';
+	import DayNav from '../lib/components/DayNav.svelte';
 	import CutoffGate from '../lib/components/CutoffGate.svelte';
 	import SetCutoffPrompt from '../lib/components/SetCutoffPrompt.svelte';
 	import StepButton from '../lib/components/StepButton.svelte';
@@ -145,9 +145,9 @@
 			<h2 class="card-head day-head">
 				<span>News</span><span>{formatGameDate(day.group.gameDate)}</span>
 			</h2>
-			<NewsDayNav earlier={day.earlier} later={day.later} label="News days" />
+			<DayNav earlier={day.earlier} later={day.later} label="News days" path="/" />
 			<NewsList group={day.group} />
-			<NewsDayNav earlier={day.earlier} later={day.later} label="News days, end of list" />
+			<DayNav earlier={day.earlier} later={day.later} label="News days, end of list" path="/" />
 		{/if}
 	{/if}
 </CutoffGate>
