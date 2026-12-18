@@ -1,4 +1,5 @@
 import type { GameDate } from '../core/game-date';
+import { isRecord } from '../core/is-record';
 
 /**
  * Whether a cutoff change should send the News page back to the newest day. `seen` is
@@ -22,8 +23,8 @@ export interface PageMemory {
 export type RestoreAction = { kind: 'reset' } | { kind: 'scroll'; y: number } | { kind: 'none' };
 
 function isPageMemory(value: unknown): value is PageMemory {
-	if (typeof value !== 'object' || value === null) return false;
-	const { cutoff, scrollY } = value as Record<string, unknown>;
+	if (!isRecord(value)) return false;
+	const { cutoff, scrollY } = value;
 	return (
 		(cutoff === null || typeof cutoff === 'string') &&
 		typeof scrollY === 'number' &&

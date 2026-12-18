@@ -39,6 +39,7 @@ describe('restoreAction', () => {
 		undefined,
 		42,
 		'x',
+		[],
 		{},
 		{ cutoff: D10 },
 		{ cutoff: D10, scrollY: '5' },
